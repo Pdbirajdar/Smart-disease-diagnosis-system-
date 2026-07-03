@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en" class="{{ 'dark-mode' if dark_mode else '' }}">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Liver Disease Diagnosis – Health AI</title>
+<link rel="stylesheet" href="/static/global.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--text);}
+.page-wrap{max-width:820px;margin:2rem auto;padding:0 1.5rem 3rem;}
+.page-header{text-align:center;margin-bottom:2rem;}
+.page-header .icon{font-size:3rem;margin-bottom:.5rem;}
+.page-header h1{font-size:1.5rem;font-weight:800;color:#d97706;}
+.page-header p{font-size:.88rem;color:var(--text-muted);margin-top:.3rem;}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.8rem;border:1px solid var(--border);}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;}
+@media(max-width:600px){.form-grid{grid-template-columns:1fr;}}
+label{display:block;font-size:.83rem;font-weight:600;color:var(--text-muted);margin-bottom:.35rem;}
+.label-desc{font-size:.72rem;color:var(--text-muted);font-style:italic;margin-top:2px;}
+input[type=number],select{width:100%;background:var(--bg);color:var(--text);border:1.5px solid var(--border);border-radius:10px;padding:.68rem 1rem;font-size:.95rem;outline:none;transition:border .2s;}
+input[type=number]:focus,select:focus{border-color:#d97706;}
+.info-bar{background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;padding:.85rem 1rem;font-size:.82rem;color:#92400e;margin-bottom:1.5rem;display:flex;gap:.5rem;align-items:flex-start;line-height:1.5;}
+.dark-mode .info-bar{background:#3f2007;border-color:#b45309;color:#fcd34d;}
+.btn-submit{width:100%;background:linear-gradient(135deg,#d97706,#b45309);color:#fff;border:none;border-radius:12px;padding:.9rem;font-size:1.05rem;font-weight:700;cursor:pointer;transition:all .2s;margin-top:1.4rem;}
+.btn-submit:hover{opacity:.88;transform:translateY(-1px);}
+.btn-back{display:inline-flex;align-items:center;gap:.3rem;color:var(--primary);text-decoration:none;font-size:.85rem;font-weight:600;margin-bottom:1rem;}
+.loading-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1000;align-items:center;justify-content:center;}
+.loading-overlay.active{display:flex;}
+.loading-box{background:var(--card);border-radius:16px;padding:2.5rem;text-align:center;}
+.loading-box p{margin-top:1rem;color:var(--text-muted);}
+</style>
+</head>
+<body class="{{ 'dark-mode' if dark_mode else '' }}">
+{% set nav_active = 'dashboard' %}
+{% include 'base_nav.html' %}
+
+<div class="page-wrap fade-in-up">
+  <a href="/patient_dashboard" class="btn-back">← Dashboard</a>
+
+  <div class="page-header">
+    <div class="icon">🫀</div>
+    <h1>{{ t.liver_disease }} Diagnosis</h1>
+    <p>Indian Liver Patient Dataset (ILPD) — Liver function biomarkers</p>
+  </div>
+
+  <div class="info-bar">ℹ️ Enter liver function test values from your blood report. All values should be from recent lab tests.</div>
+
+  {% with messages=get_flashed_messages(with_categories=true) %}
+  {% for cat,msg in messages %}<div class="alert alert-{{ cat }}" style="margin-bottom:.75rem;">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+
+  <div class="card">
+    <form method="POST" action="/diagnosis/liver_disease/predict" id="diagForm">
+      <div class="form-grid">
+        <div>
+          <label>Age (years)</label>
+          <input type="number" name="age" min="1" max="120" placeholder="e.g. 45" required>
+          <div class="label-desc">Patient age</div>
+        </div>
+        <div>
+          <label>Gender</label>
+          <select name="gender">
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+          </select>
+        </div>
+        <div>
+          <label>Total Bilirubin (mg/dL)</label>
+          <input type="number" name="total_bilirubin" step="0.01" min="0" placeholder="e.g. 0.9" required>
+          <div class="label-desc">Normal: 0.2–1.2 mg/dL</div>
+        </div>
+        <div>
+          <label>Direct Bilirubin (mg/dL)</label>
+          <input type="number" name="direct_bilirubin" step="0.01" min="0" placeholder="e.g. 0.2" required>
+          <div class="label-desc">Normal: 0–0.3 mg/dL</div>
+        </div>
+        <div>
+          <label>Alkaline Phosphatase (IU/L)</label>
+          <input type="number" name="alkaline_phosphotase" min="0" placeholder="e.g. 200" required>
+          <div class="label-desc">Normal: 44–147 IU/L</div>
+        </div>
+        <div>
+          <label>ALT / SGPT (IU/L)</label>
+          <input type="number" name="alamine_aminotransferase" min="0" placeholder="e.g. 35" required>
+          <div class="label-desc">Normal: 7–56 IU/L</div>
+        </div>
+        <div>
+          <label>AST / SGOT (IU/L)</label>
+          <input type="number" name="aspartate_aminotransferase" min="0" placeholder="e.g. 32" required>
+          <div class="label-desc">Normal: 10–40 IU/L</div>
+        </div>
+        <div>
+          <label>Total Proteins (g/dL)</label>
+          <input type="number" name="total_protiens" step="0.1" min="0" placeholder="e.g. 6.8" required>
+          <div class="label-desc">Normal: 6.3–8.2 g/dL</div>
+        </div>
+        <div>
+          <label>Albumin (g/dL)</label>
+          <input type="number" name="albumin" step="0.1" min="0" placeholder="e.g. 3.4" required>
+          <div class="label-desc">Normal: 3.5–5.0 g/dL</div>
+        </div>
+        <div>
+          <label>Albumin/Globulin Ratio</label>
+          <input type="number" name="albumin_globulin_ratio" step="0.01" min="0" placeholder="e.g. 1.1" required>
+          <div class="label-desc">Normal: 1.0–2.5</div>
+        </div>
+      </div>
+      <button type="submit" class="btn-submit" onclick="showLoading()">🔬 Run Liver Disease Diagnosis</button>
+    </form>
+  </div>
+</div>
+
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-box">
+    <div class="spinner" style="margin:0 auto;border-top-color:#d97706;"></div>
+    <p>Analysing liver function biomarkers...</p>
+  </div>
+</div>
+
+<script>
+function showLoading() {
+  setTimeout(() => document.getElementById('loadingOverlay').classList.add('active'), 100);
+}
+</script>
+</body>
+</html>

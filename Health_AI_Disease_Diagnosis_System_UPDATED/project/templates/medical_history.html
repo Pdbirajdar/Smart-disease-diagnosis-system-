@@ -1,0 +1,259 @@
+<!DOCTYPE html>
+<html lang="en" class="{{ 'dark-mode' if dark_mode else '' }}">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Medical History – Health AI</title>
+<link rel="stylesheet" href="/static/global.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--text);}
+.page-wrap{max-width:1100px;margin:2rem auto;padding:0 1.5rem 3rem;}
+.page-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:1.5rem;}
+.page-title{font-size:1.4rem;font-weight:800;display:flex;align-items:center;gap:.5rem;}
+.filters-bar{display:flex;gap:.75rem;flex-wrap:wrap;margin-bottom:1.5rem;}
+.filter-select,.search-input{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:.55rem .9rem;font-size:.85rem;outline:none;transition:border .2s;}
+.filter-select:focus,.search-input:focus{border-color:var(--primary);}
+.search-input{min-width:220px;flex:1;}
+.btn-sm{padding:.5rem 1rem;border-radius:8px;font-size:.82rem;font-weight:600;cursor:pointer;border:none;transition:all .2s;}
+.btn-danger{background:#fee2e2;color:#991b1b;}
+.btn-danger:hover{background:#fecaca;}
+.btn-primary{background:var(--primary);color:#fff;}
+.btn-primary:hover{opacity:.88;}
+
+/* Timeline */
+.timeline{position:relative;padding-left:2rem;}
+.timeline::before{content:'';position:absolute;left:.6rem;top:0;bottom:0;width:2px;background:linear-gradient(to bottom,var(--primary),var(--border));}
+.timeline-item{position:relative;margin-bottom:1.2rem;}
+.timeline-dot{position:absolute;left:-1.62rem;top:1.3rem;width:14px;height:14px;border-radius:50%;background:var(--primary);border:3px solid var(--card);box-shadow:0 0 0 2px var(--primary);}
+.timeline-dot.positive,.timeline-dot.malignant{background:#dc2626;box-shadow:0 0 0 2px #dc2626;}
+.timeline-dot.negative,.timeline-dot.benign{background:#059669;box-shadow:0 0 0 2px #059669;}
+
+/* History card */
+.hist-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.2rem 1.4rem;border:1px solid var(--border);border-left:4px solid var(--border);transition:all .2s;}
+.hist-card:hover{box-shadow:var(--shadow-lg);transform:translateX(3px);}
+.hist-card.positive,.hist-card.malignant{border-left-color:#dc2626;}
+.hist-card.negative,.hist-card.benign{border-left-color:#059669;}
+.hist-card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:1rem;}
+.hist-card-info{flex:1;}
+.hist-disease{font-size:1rem;font-weight:700;margin-bottom:.3rem;}
+.hist-meta{font-size:.78rem;color:var(--text-muted);display:flex;flex-wrap:wrap;gap:.75rem;margin-bottom:.5rem;}
+.badge-row{display:flex;flex-wrap:wrap;gap:.4rem;margin-top:.4rem;}
+.badge{display:inline-flex;align-items:center;gap:3px;font-size:.73rem;font-weight:700;padding:.22rem .6rem;border-radius:999px;}
+.badge-pos{background:#fee2e2;color:#991b1b;}
+.badge-neg{background:#dcfce7;color:#166534;}
+.badge-mal{background:#ede9fe;color:#5b21b6;}
+.badge-ben{background:#dbeafe;color:#1e40af;}
+.badge-conf{background:#f3e8ff;color:#6d28d9;}
+.badge-risk-high{background:#fee2e2;color:#991b1b;}
+.badge-risk-mod{background:#fef3c7;color:#92400e;}
+.badge-risk-low{background:#dcfce7;color:#166534;}
+.badge-status{background:#f1f5f9;color:#475569;}
+.badge-reviewed{background:#dcfce7;color:#166534;}
+.hist-actions{display:flex;flex-direction:column;gap:.4rem;align-items:flex-end;flex-shrink:0;}
+.btn-act{padding:.4rem .85rem;border-radius:8px;font-size:.78rem;font-weight:600;cursor:pointer;border:none;text-decoration:none;display:inline-flex;align-items:center;gap:.3rem;white-space:nowrap;transition:all .2s;}
+.btn-view{background:var(--primary);color:#fff;}
+.btn-view:hover{opacity:.88;}
+.btn-pdf{background:#059669;color:#fff;}
+.btn-pdf:hover{opacity:.88;}
+.btn-del{background:#fee2e2;color:#991b1b;}
+.btn-del:hover{background:#fecaca;}
+
+/* Stats strip */
+.stats-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:1.5rem;}
+.stat-box{background:var(--card);border-radius:var(--radius);padding:1.1rem;text-align:center;box-shadow:var(--shadow);border:1px solid var(--border);}
+.stat-num{font-size:1.9rem;font-weight:800;}
+.stat-lbl{font-size:.75rem;color:var(--text-muted);margin-top:3px;}
+.stat-num.blue{color:var(--primary);}
+.stat-num.red{color:#dc2626;}
+.stat-num.green{color:#059669;}
+.stat-num.orange{color:#d97706;}
+
+.no-data{text-align:center;padding:4rem 1rem;color:var(--text-muted);}
+.no-data .no-icon{font-size:4rem;margin-bottom:1rem;}
+.no-data h3{font-size:1.1rem;font-weight:700;color:var(--text);margin-bottom:.4rem;}
+
+/* Pagination */
+.pagination{display:flex;gap:.5rem;justify-content:center;margin-top:1.5rem;flex-wrap:wrap;}
+.page-btn{padding:.45rem .8rem;border-radius:8px;font-size:.83rem;font-weight:600;cursor:pointer;border:1px solid var(--border);background:var(--card);color:var(--text);transition:all .2s;}
+.page-btn:hover,.page-btn.active{background:var(--primary);color:#fff;border-color:var(--primary);}
+
+@media(max-width:600px){.stats-strip{grid-template-columns:repeat(2,1fr);}.hist-card-top{flex-direction:column;}.hist-actions{flex-direction:row;}}
+</style>
+</head>
+<body class="{{ 'dark-mode' if dark_mode else '' }}">
+{% set nav_active = 'history' %}
+{% include 'base_nav.html' %}
+
+<div class="page-wrap fade-in-up">
+  <!-- Flash -->
+  {% with messages=get_flashed_messages(with_categories=true) %}
+  {% for cat,msg in messages %}<div class="alert alert-{{ cat }}" style="margin-bottom:.75rem;">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+
+  <div class="page-header">
+    <div class="page-title">📁 {{ t.medical_history }}</div>
+    <a href="/patient_dashboard" style="font-size:.85rem;color:var(--primary);text-decoration:none;">⬅ Dashboard</a>
+  </div>
+
+  <!-- Stats -->
+  {% set total = predictions|length %}
+  {% set pos   = predictions|selectattr('prediction_result','in',['Positive','Malignant'])|list|length %}
+  {% set neg   = total - pos %}
+  {% set rev   = predictions|selectattr('status','equalto','Reviewed')|list|length %}
+  <div class="stats-strip">
+    <div class="stat-box"><div class="stat-num blue">{{ total }}</div><div class="stat-lbl">Total Tests</div></div>
+    <div class="stat-box"><div class="stat-num red">{{ pos }}</div><div class="stat-lbl">Positive/Malignant</div></div>
+    <div class="stat-box"><div class="stat-num green">{{ neg }}</div><div class="stat-lbl">Negative/Benign</div></div>
+    <div class="stat-box"><div class="stat-num orange">{{ rev }}</div><div class="stat-lbl">Doctor Reviewed</div></div>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters-bar">
+    <input class="search-input" type="text" id="searchBox" placeholder="🔍 Search by disease, result, date..." oninput="filterHistory()">
+    <select class="filter-select" id="filterDisease" onchange="filterHistory()">
+      <option value="">All Diseases</option>
+      <option value="Diabetes">Diabetes</option>
+      <option value="Breast Cancer">Breast Cancer</option>
+      <option value="Liver Disease">Liver Disease</option>
+    </select>
+    <select class="filter-select" id="filterResult" onchange="filterHistory()">
+      <option value="">All Results</option>
+      <option value="Positive">Positive</option>
+      <option value="Negative">Negative</option>
+      <option value="Malignant">Malignant</option>
+      <option value="Benign">Benign</option>
+    </select>
+    <select class="filter-select" id="filterRisk" onchange="filterHistory()">
+      <option value="">All Risk Levels</option>
+      <option value="High Risk">High Risk</option>
+      <option value="Moderate Risk">Moderate Risk</option>
+      <option value="Low Risk">Low Risk</option>
+    </select>
+    <button class="btn-sm btn-danger" onclick="clearSelected()">🗑 Delete Selected</button>
+  </div>
+
+  <!-- Timeline -->
+  {% if predictions %}
+  <div class="timeline" id="historyList">
+    {% for pred in predictions %}
+    {% set res_lower = pred.prediction_result|lower %}
+    <div class="timeline-item" data-disease="{{ pred.disease }}" data-result="{{ pred.prediction_result }}" data-risk="{{ pred.risk_level or '' }}" data-search="{{ pred.disease }} {{ pred.prediction_result }} {{ pred.test_date or '' }}">
+      <div class="timeline-dot {{ res_lower }}"></div>
+      <div class="hist-card {{ res_lower }}" id="card-{{ pred.id }}">
+        <div class="hist-card-top">
+          <label style="display:flex;align-items:flex-start;gap:.75rem;flex:1;cursor:pointer;">
+            <input type="checkbox" class="hist-checkbox" value="{{ pred.id }}" style="margin-top:.2rem;width:16px;height:16px;flex-shrink:0;">
+            <div class="hist-card-info">
+              <div class="hist-disease">{{ pred.disease }}</div>
+              <div class="hist-meta">
+                <span>📅 {{ pred.test_date|format_date if pred.test_date else 'N/A' }}</span>
+                <span>🕐 {{ pred.test_date[-8:-3] if pred.test_date and pred.test_date|length > 10 else 'N/A' }}</span>
+                {% if pred.doctor_name %}<span>👨‍⚕️ Dr. {{ pred.doctor_name }}</span>{% endif %}
+              </div>
+              <div class="badge-row">
+                <span class="badge {{ 'badge-pos' if pred.prediction_result == 'Positive' else ('badge-neg' if pred.prediction_result == 'Negative' else ('badge-mal' if pred.prediction_result == 'Malignant' else 'badge-ben')) }}">
+                  {{ '⚠️' if pred.prediction_result in ['Positive','Malignant'] else '✅' }} {{ pred.prediction_result }}
+                </span>
+                {% if pred.confidence_score %}
+                <span class="badge badge-conf">📊 {{ '%.1f'|format(pred.confidence_score) }}%</span>
+                {% elif pred.probability %}
+                <span class="badge badge-conf">📊 {{ '%.1f'|format(pred.probability * 100) }}%</span>
+                {% endif %}
+                {% if pred.risk_level %}
+                <span class="badge {{ 'badge-risk-high' if pred.risk_level=='High Risk' else ('badge-risk-mod' if pred.risk_level=='Moderate Risk' else 'badge-risk-low') }}">
+                  {{ '🔴' if pred.risk_level=='High Risk' else ('🟡' if pred.risk_level=='Moderate Risk' else '🟢') }} {{ pred.risk_level }}
+                </span>
+                {% endif %}
+                <span class="badge {{ 'badge-reviewed' if pred.status=='Reviewed' else 'badge-status' }}">
+                  {{ '✅' if pred.status=='Reviewed' else ('📤' if pred.status=='Sent to Doctor' else '⏳') }} {{ pred.status }}
+                </span>
+              </div>
+            </div>
+          </label>
+          <div class="hist-actions">
+            <a href="/diagnosis/result/{{ pred.id }}" class="btn-act btn-view">👁 View</a>
+            <a href="/download_report/{{ pred.id }}" class="btn-act btn-pdf">⬇ PDF</a>
+            {% if pred.has_doctor_review %}
+            <a href="/doctor_feedback/{{ pred.id }}" class="btn-act" style="background:#dcfce7;color:#166534;">👨‍⚕️ Feedback</a>
+            {% endif %}
+            <button class="btn-act btn-del" onclick="deleteSingle({{ pred.id }})">🗑</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Pagination -->
+  <div class="pagination" id="pagination"></div>
+
+  {% else %}
+  <div class="no-data">
+    <div class="no-icon">📋</div>
+    <h3>{{ t.no_history }}</h3>
+    <p>Start by running a diagnosis test from your dashboard.</p>
+    <a href="/patient_dashboard" style="display:inline-block;margin-top:1rem;background:var(--primary);color:#fff;padding:.65rem 1.5rem;border-radius:10px;text-decoration:none;font-weight:600;">Go to Dashboard</a>
+  </div>
+  {% endif %}
+</div>
+
+<script>
+const ITEMS_PER_PAGE = 10;
+let currentPage = 1;
+let allItems = Array.from(document.querySelectorAll('.timeline-item'));
+
+function filterHistory() {
+  const search  = document.getElementById('searchBox').value.toLowerCase();
+  const disease = document.getElementById('filterDisease').value;
+  const result  = document.getElementById('filterResult').value;
+  const risk    = document.getElementById('filterRisk').value;
+  allItems.forEach(item => {
+    const matchSearch  = !search  || item.dataset.search.toLowerCase().includes(search);
+    const matchDisease = !disease || item.dataset.disease === disease;
+    const matchResult  = !result  || item.dataset.result === result;
+    const matchRisk    = !risk    || item.dataset.risk === risk;
+    item.style.display = (matchSearch && matchDisease && matchResult && matchRisk) ? '' : 'none';
+  });
+  currentPage = 1;
+  renderPagination();
+}
+
+function renderPagination() {
+  const visible = allItems.filter(i => i.style.display !== 'none');
+  const totalPages = Math.ceil(visible.length / ITEMS_PER_PAGE);
+  visible.forEach((item, idx) => {
+    const page = Math.floor(idx / ITEMS_PER_PAGE) + 1;
+    item.style.display = page === currentPage ? '' : 'none';
+  });
+  const pg = document.getElementById('pagination');
+  if (!pg) return;
+  if (totalPages <= 1) { pg.innerHTML = ''; return; }
+  let html = '';
+  for (let i = 1; i <= totalPages; i++) {
+    html += `<button class="page-btn ${i===currentPage?'active':''}" onclick="goPage(${i})">${i}</button>`;
+  }
+  pg.innerHTML = html;
+}
+
+function goPage(n) { currentPage = n; filterHistory(); }
+
+function clearSelected() {
+  const checked = Array.from(document.querySelectorAll('.hist-checkbox:checked')).map(c => parseInt(c.value));
+  if (!checked.length) { alert('Please select records to delete.'); return; }
+  if (!confirm(`Delete ${checked.length} selected record(s)?`)) return;
+  Promise.all(checked.map(id => fetch(`/delete_prediction/${id}`, {method:'POST'}).then(r=>r.json())))
+    .then(() => location.reload());
+}
+
+function deleteSingle(id) {
+  if (!confirm('Delete this record?')) return;
+  fetch(`/delete_prediction/${id}`, {method:'POST'}).then(r=>r.json()).then(d => {
+    if (d.success) { document.getElementById(`card-${id}`)?.closest('.timeline-item')?.remove(); filterHistory(); }
+    else alert('Error: ' + d.error);
+  });
+}
+
+renderPagination();
+</script>
+</body>
+</html>

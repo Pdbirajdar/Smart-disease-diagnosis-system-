@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en" class="{{ 'dark-mode' if dark_mode else '' }}">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Doctor Dashboard – Health AI</title>
+<link rel="stylesheet" href="/static/global.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--text);}
+.page-wrap{max-width:1100px;margin:2rem auto;padding:0 1.5rem 3rem;}
+.page-title{font-size:1.3rem;font-weight:800;margin-bottom:1.5rem;}
+.stats-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:1.5rem;}
+.stat-box{background:var(--card);border-radius:var(--radius);padding:1.2rem;text-align:center;box-shadow:var(--shadow);border:1px solid var(--border);}
+.stat-num{font-size:1.9rem;font-weight:900;}
+.stat-lbl{font-size:.77rem;color:var(--text-muted);margin-top:3px;}
+.pred-list{display:flex;flex-direction:column;gap:1rem;}
+.pred-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.3rem;border:1px solid var(--border);display:grid;grid-template-columns:1fr auto;gap:1rem;align-items:center;transition:transform .2s;}
+.pred-card:hover{transform:translateX(3px);}
+.pred-card.urgent{border-left:4px solid #dc2626;}
+.pred-card.reviewed{border-left:4px solid #059669;opacity:.8;}
+.pred-disease{font-size:1rem;font-weight:700;margin-bottom:.3rem;}
+.pred-meta{font-size:.78rem;color:var(--text-muted);margin-bottom:.5rem;}
+.badge-row{display:flex;flex-wrap:wrap;gap:.35rem;}
+.badge{font-size:.72rem;font-weight:700;padding:.22rem .6rem;border-radius:999px;}
+.badge-pos{background:#fee2e2;color:#991b1b;}.badge-neg{background:#dcfce7;color:#166534;}
+.badge-mal{background:#ede9fe;color:#5b21b6;}.badge-ben{background:#dbeafe;color:#1e40af;}
+.badge-conf{background:#f3e8ff;color:#6d28d9;}
+.badge-risk-h{background:#fee2e2;color:#991b1b;}.badge-risk-m{background:#fef3c7;color:#92400e;}.badge-risk-l{background:#dcfce7;color:#166534;}
+.badge-urgent{background:#dc2626;color:#fff;}.badge-rev{background:#dcfce7;color:#166534;}
+.btn-review{background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;border:none;padding:.6rem 1.2rem;border-radius:8px;font-size:.85rem;font-weight:700;cursor:pointer;text-decoration:none;white-space:nowrap;display:inline-block;}
+.btn-review:hover{opacity:.88;}
+.no-data{text-align:center;padding:3rem;color:var(--text-muted);}
+.section-title{font-size:1rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:.4rem;}
+</style>
+</head>
+<body class="{{ 'dark-mode' if dark_mode else '' }}">
+{% set nav_active = 'dashboard' %}
+{% include 'base_nav.html' %}
+
+<div class="page-wrap fade-in-up">
+  {% with messages=get_flashed_messages(with_categories=true) %}
+  {% for cat,msg in messages %}<div class="alert alert-{{ cat }}" style="margin-bottom:.75rem;">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+
+  <div class="page-title">👨‍⚕️ Welcome, Dr. {{ name }}</div>
+
+  <div class="stats-bar">
+    {% set total = predictions|length %}
+    {% set pending = predictions|selectattr('status','equalto','Sent to Doctor')|list|length %}
+    {% set reviewed = predictions|selectattr('status','equalto','Reviewed')|list|length %}
+    <div class="stat-box"><div class="stat-num" style="color:#2563eb;">{{ total }}</div><div class="stat-lbl">Total Assigned</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:#dc2626;">{{ pending }}</div><div class="stat-lbl">Awaiting Review</div></div>
+    <div class="stat-box"><div class="stat-num" style="color:#059669;">{{ reviewed }}</div><div class="stat-lbl">Reviewed</div></div>
+  </div>
+
+  <div class="section-title">📋 Patient Reports</div>
+
+  {% if predictions %}
+  <div class="pred-list">
+    {% for pred in predictions %}
+    {% set res_lower = pred.prediction_result|lower %}
+    <div class="pred-card {{ 'urgent' if pred.status=='Sent to Doctor' else ('reviewed' if pred.status=='Reviewed' else '') }}">
+      <div>
+        <div class="pred-disease">{{ pred.disease }}</div>
+        <div class="pred-meta">
+          Patient: <strong>{{ pred.patient_username }}</strong> •
+          Date: {{ pred.test_date|format_date if pred.test_date else 'N/A' }} •
+          Status: {{ pred.status }}
+        </div>
+        <div class="badge-row">
+          <span class="badge {{ 'badge-pos' if pred.prediction_result=='Positive' else ('badge-neg' if pred.prediction_result=='Negative' else ('badge-mal' if pred.prediction_result=='Malignant' else 'badge-ben')) }}">
+            {{ pred.prediction_result }}
+          </span>
+          {% if pred.confidence_score %}
+          <span class="badge badge-conf">📊 {{ '%.1f'|format(pred.confidence_score) }}%</span>
+          {% endif %}
+          {% if pred.risk_level %}
+          <span class="badge {{ 'badge-risk-h' if pred.risk_level=='High Risk' else ('badge-risk-m' if pred.risk_level=='Moderate Risk' else 'badge-risk-l') }}">{{ pred.risk_level }}</span>
+          {% endif %}
+          {% if pred.status == 'Sent to Doctor' %}<span class="badge badge-urgent">⚡ Needs Review</span>
+          {% elif pred.status == 'Reviewed' %}<span class="badge badge-rev">✅ Reviewed</span>{% endif %}
+        </div>
+      </div>
+      <a href="/doctor/review/{{ pred.id }}" class="btn-review">{{ '📝 Review' if pred.status=='Sent to Doctor' else '👁 View' }}</a>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="no-data">
+    <div style="font-size:3rem;margin-bottom:1rem;">📋</div>
+    <h3>No reports assigned yet</h3>
+    <p>Patients will appear here once they send reports for review.</p>
+  </div>
+  {% endif %}
+</div>
+</body>
+</html>

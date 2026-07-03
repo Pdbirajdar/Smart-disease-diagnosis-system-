@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en" class="{{ 'dark-mode' if dark_mode else '' }}">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diagnosis Results – Health AI</title>
+<link rel="stylesheet" href="/static/global.css">
+<link rel="stylesheet" href="/static/diagnosis_result.css">
+<style>
+:root{--primary:#2563eb;--success:#059669;--warning:#d97706;--danger:#dc2626;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--text);}
+.page-wrap{max-width:1100px;margin:2rem auto;padding:0 1.5rem 3rem;}
+.result-grid{display:grid;grid-template-columns:1fr 340px;gap:1.5rem;}
+@media(max-width:900px){.result-grid{grid-template-columns:1fr;}}
+
+/* Outcome card */
+.outcome-card{border-radius:var(--radius);overflow:hidden;box-shadow:var(--shadow-lg);}
+.outcome-header{padding:2rem;text-align:center;color:#fff;}
+.outcome-header.positive{background:linear-gradient(135deg,#dc2626,#b91c1c);}
+.outcome-header.negative{background:linear-gradient(135deg,#059669,#047857);}
+.outcome-header.malignant{background:linear-gradient(135deg,#9333ea,#7e22ce);}
+.outcome-header.benign{background:linear-gradient(135deg,#0ea5e9,#0284c7);}
+.outcome-icon{font-size:3.5rem;margin-bottom:.5rem;}
+.outcome-label{font-size:1.8rem;font-weight:800;letter-spacing:-.5px;}
+.outcome-sub{font-size:.95rem;opacity:.9;margin-top:.3rem;}
+
+/* Confidence card */
+.confidence-section{background:var(--card);border-radius:var(--radius);padding:1.5rem;box-shadow:var(--shadow);margin-top:1rem;border:1px solid var(--border);}
+.conf-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;}
+.conf-title{font-size:1rem;font-weight:700;}
+.conf-pct{font-size:2rem;font-weight:800;color:var(--primary);}
+.prob-bar-wrap{margin-bottom:.6rem;}
+.prob-label{display:flex;justify-content:space-between;font-size:.8rem;color:var(--text-muted);margin-bottom:.35rem;}
+.prob-bar{background:var(--border);border-radius:999px;height:14px;overflow:hidden;}
+.prob-fill-pos{height:100%;border-radius:999px;background:linear-gradient(90deg,#dc2626,#ef4444);transition:width 1.4s cubic-bezier(.4,0,.2,1);width:0%;}
+.prob-fill-neg{height:100%;border-radius:999px;background:linear-gradient(90deg,#059669,#10b981);transition:width 1.4s cubic-bezier(.4,0,.2,1);width:0%;}
+.prob-dist-row{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:1rem;}
+.prob-dist-box{background:var(--bg);border-radius:10px;padding:.85rem;text-align:center;border:1px solid var(--border);}
+.prob-dist-label{font-size:.75rem;color:var(--text-muted);font-weight:600;margin-bottom:.3rem;}
+.prob-dist-val{font-size:1.4rem;font-weight:800;}
+.prob-dist-val.pos{color:#dc2626;}
+.prob-dist-val.neg{color:#059669;}
+
+/* Risk badge large */
+.risk-section{display:flex;align-items:center;gap:1rem;background:var(--card);border-radius:var(--radius);padding:1.2rem 1.5rem;margin-top:1rem;box-shadow:var(--shadow);border:1px solid var(--border);}
+.risk-icon-big{font-size:2rem;}
+.risk-info h4{font-size:.8rem;color:var(--text-muted);font-weight:600;margin-bottom:.25rem;}
+.risk-pill{display:inline-block;font-size:1rem;font-weight:800;padding:.35rem 1.2rem;border-radius:999px;}
+.risk-pill.high{background:#fee2e2;color:#991b1b;}
+.risk-pill.moderate{background:#fef3c7;color:#92400e;}
+.risk-pill.low{background:#dcfce7;color:#166534;}
+
+/* Info card */
+.info-card{background:var(--card);border-radius:var(--radius);padding:1.5rem;box-shadow:var(--shadow);margin-top:1rem;border:1px solid var(--border);}
+.info-card h3{font-size:1rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:.4rem;}
+.data-grid{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;}
+.data-item{background:var(--bg);border-radius:8px;padding:.75rem;}
+.data-label{font-size:.73rem;color:var(--text-muted);font-weight:600;margin-bottom:.2rem;}
+.data-value{font-size:.95rem;font-weight:700;word-break:break-word;}
+.params-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.6rem;}
+.param-item{background:var(--bg);border-radius:8px;padding:.65rem .8rem;border:1px solid var(--border);}
+.param-label{font-size:.72rem;color:var(--text-muted);font-weight:600;}
+.param-value{font-size:.88rem;font-weight:700;margin-top:.1rem;}
+
+/* Recommendations */
+.rec-section{background:var(--card);border-radius:var(--radius);padding:1.5rem;box-shadow:var(--shadow);margin-top:1rem;border:1px solid var(--border);}
+.rec-section h3{font-size:1rem;font-weight:700;margin-bottom:1rem;}
+.rec-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:.85rem;}
+.rec-card{border-radius:12px;padding:1rem 1.1rem;border:1px solid var(--border);}
+.rec-card.diet{background:#f0fdf4;border-color:#bbf7d0;}
+.rec-card.avoid{background:#fff1f2;border-color:#fecdd3;}
+.rec-card.exercise{background:#eff6ff;border-color:#bfdbfe;}
+.rec-card.water{background:#ecfeff;border-color:#a5f3fc;}
+.rec-card.sleep{background:#f5f3ff;border-color:#ddd6fe;}
+.rec-card.doctor{background:#fffbeb;border-color:#fed7aa;}
+.rec-card.lifestyle{background:#f8fafc;border-color:#e2e8f0;}
+.dark-mode .rec-card.diet{background:#052e16;border-color:#166534;}
+.dark-mode .rec-card.avoid{background:#450a0a;border-color:#991b1b;}
+.dark-mode .rec-card.exercise{background:#172554;border-color:#1e40af;}
+.dark-mode .rec-card.water{background:#083344;border-color:#0e7490;}
+.dark-mode .rec-card.sleep{background:#2e1065;border-color:#6d28d9;}
+.dark-mode .rec-card.doctor{background:#3f2007;border-color:#92400e;}
+.dark-mode .rec-card.lifestyle{background:#1e293b;border-color:#475569;}
+.rec-card-title{font-size:.78rem;font-weight:800;text-transform:uppercase;letter-spacing:.5px;margin-bottom:.5rem;}
+.rec-card.diet .rec-card-title{color:#166534;}
+.rec-card.avoid .rec-card-title{color:#9f1239;}
+.rec-card.exercise .rec-card-title{color:#1d4ed8;}
+.rec-card.water .rec-card-title{color:#0e7490;}
+.rec-card.sleep .rec-card-title{color:#6d28d9;}
+.rec-card.doctor .rec-card-title{color:#92400e;}
+.rec-card.lifestyle .rec-card-title{color:#475569;}
+.rec-list{list-style:none;font-size:.83rem;line-height:1.6;color:var(--text);}
+.rec-list li::before{content:"✓ ";font-weight:700;}
+.rec-single{font-size:.88rem;line-height:1.5;}
+
+/* Insights */
+.insights-box{background:linear-gradient(135deg,#eff6ff,#dbeafe);border:1px solid #bfdbfe;border-radius:12px;padding:1.1rem;margin-top:.75rem;font-size:.88rem;line-height:1.6;}
+.dark-mode .insights-box{background:linear-gradient(135deg,#172554,#1e3a8a);border-color:#1d4ed8;color:#dbeafe;}
+
+/* Action panel */
+.action-panel{display:flex;flex-direction:column;gap:1rem;}
+.action-card{background:var(--card);border-radius:var(--radius);padding:1.3rem;box-shadow:var(--shadow);border:1px solid var(--border);}
+.action-card h3{font-size:.95rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:.4rem;}
+.btn{display:flex;align-items:center;justify-content:center;gap:.4rem;width:100%;padding:.7rem 1rem;border-radius:10px;font-size:.88rem;font-weight:600;cursor:pointer;text-decoration:none;border:none;transition:all .2s;margin-bottom:.5rem;}
+.btn:last-child{margin-bottom:0;}
+.btn-primary{background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;}
+.btn-success{background:linear-gradient(135deg,#059669,#047857);color:#fff;}
+.btn-warning{background:linear-gradient(135deg,#d97706,#b45309);color:#fff;}
+.btn-outline{background:transparent;color:var(--primary);border:2px solid var(--primary);}
+.btn:hover{opacity:.88;transform:translateY(-1px);}
+
+/* Doctor status */
+.doc-status{border-radius:12px;padding:1rem;margin-top:.75rem;display:flex;gap:.75rem;align-items:flex-start;}
+.doc-status.pending{background:#fef3c7;border:1px solid #fcd34d;}
+.doc-status.sent{background:#dbeafe;border:1px solid #93c5fd;}
+.doc-status.reviewed{background:#dcfce7;border:1px solid #86efac;}
+.dark-mode .doc-status.pending{background:#3f2007;border-color:#92400e;}
+.dark-mode .doc-status.sent{background:#172554;border-color:#1d4ed8;}
+.dark-mode .doc-status.reviewed{background:#052e16;border-color:#166534;}
+.doc-status-icon{font-size:1.5rem;flex-shrink:0;}
+.doc-status-text strong{display:block;font-size:.88rem;font-weight:700;margin-bottom:.2rem;}
+.doc-status-text p{font-size:.8rem;color:var(--text-muted);line-height:1.4;}
+
+/* Modal */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:999;align-items:center;justify-content:center;}
+.modal-overlay.active{display:flex;}
+.modal{background:var(--card);border-radius:16px;width:90%;max-width:500px;max-height:85vh;overflow:hidden;display:flex;flex-direction:column;box-shadow:0 20px 60px rgba(0,0,0,.3);}
+.modal-header{padding:1.25rem 1.5rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.modal-header h2{font-size:1.1rem;font-weight:700;}
+.modal-close{background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--text-muted);}
+.modal-body{padding:1rem 1.5rem;overflow-y:auto;flex:1;}
+.doctor-card{display:flex;align-items:center;gap:1rem;padding:1rem;border-radius:10px;cursor:pointer;border:2px solid var(--border);margin-bottom:.5rem;transition:all .2s;}
+.doctor-card:hover,.doctor-card.selected{border-color:var(--primary);background:#eff6ff;}
+.dark-mode .doctor-card:hover,.dark-mode .doctor-card.selected{background:#172554;}
+.doctor-avatar{width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#2563eb,#7c3aed);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1rem;flex-shrink:0;}
+.doctor-info strong{display:block;font-size:.9rem;font-weight:700;}
+.doctor-info span{font-size:.8rem;color:var(--text-muted);}
+
+/* Loading overlay */
+.loading-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:1000;align-items:center;justify-content:center;}
+.loading-overlay.active{display:flex;}
+.loading-box{background:var(--card);border-radius:16px;padding:2.5rem;text-align:center;}
+.loading-box p{margin-top:1rem;color:var(--text-muted);font-size:.9rem;}
+</style>
+</head>
+<body class="{{ 'dark-mode' if dark_mode else '' }}">
+{% set nav_active = 'history' %}
+{% include 'base_nav.html' %}
+
+<div class="page-wrap fade-in-up">
+  <!-- Flash -->
+  <div class="flash-area" style="max-width:100%;margin:1rem 0 0;">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for cat,msg in messages %}
+    <div class="alert alert-{{ cat }}">{% if cat=='success' %}✅{% elif cat=='danger' %}❌{% else %}ℹ️{% endif %} {{ msg }}</div>
+    {% endfor %}{% endwith %}
+  </div>
+
+  <div class="result-grid" style="margin-top:1.5rem;">
+    <!-- LEFT COLUMN -->
+    <div>
+      <!-- Outcome -->
+      <div class="outcome-card">
+        <div class="outcome-header {{ prediction.prediction_result|lower }}">
+          <div class="outcome-icon">
+            {% if prediction.prediction_result in ['Positive','Malignant'] %}⚠️{% else %}✅{% endif %}
+          </div>
+          <div class="outcome-label">{{ prediction.prediction_result }}</div>
+          <div class="outcome-sub">
+            {% if prediction.prediction_result in ['Positive','Malignant'] %}
+              {{ prediction.disease }} Detected
+            {% else %}
+              No {{ prediction.disease }} Detected
+            {% endif %}
+          </div>
+        </div>
+      </div>
+
+      <!-- Confidence Score -->
+      <div class="confidence-section">
+        <div class="conf-header">
+          <div class="conf-title">📊 {{ t.confidence_score }}</div>
+          <div class="conf-pct" id="confPct">0%</div>
+        </div>
+        <div class="prob-bar-wrap">
+          <div class="prob-label"><span>Positive</span><span id="posPctLabel">{{ pos_pct }}%</span></div>
+          <div class="prob-bar"><div class="prob-fill-pos" id="posBar"></div></div>
+        </div>
+        <div class="prob-bar-wrap">
+          <div class="prob-label"><span>Negative</span><span id="negPctLabel">{{ neg_pct }}%</span></div>
+          <div class="prob-bar"><div class="prob-fill-neg" id="negBar"></div></div>
+        </div>
+        <div class="prob-dist-row">
+          <div class="prob-dist-box">
+            <div class="prob-dist-label">POSITIVE PROBABILITY</div>
+            <div class="prob-dist-val pos">{{ pos_pct }}%</div>
+          </div>
+          <div class="prob-dist-box">
+            <div class="prob-dist-label">NEGATIVE PROBABILITY</div>
+            <div class="prob-dist-val neg">{{ neg_pct }}%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Risk Level -->
+      {% set rl = prediction.risk_level or 'Low Risk' %}
+      <div class="risk-section">
+        <div class="risk-icon-big">
+          {% if rl == 'High Risk' %}🔴{% elif rl == 'Moderate Risk' %}🟡{% else %}🟢{% endif %}
+        </div>
+        <div class="risk-info">
+          <h4>{{ t.risk_level }}</h4>
+          <span class="risk-pill {{ 'high' if rl=='High Risk' else ('moderate' if rl=='Moderate Risk' else 'low') }}">
+            {{ rl }}
+          </span>
+        </div>
+        <div style="margin-left:auto;text-align:right;">
+          <div style="font-size:.75rem;color:var(--text-muted);">Model Accuracy</div>
+          <div style="font-weight:800;font-size:1.1rem;color:var(--success);">{{ prediction.model_accuracy or 94.8 }}%</div>
+        </div>
+      </div>
+
+      <!-- Patient Info -->
+      <div class="info-card">
+        <h3>👤 Patient Information</h3>
+        <div class="data-grid">
+          <div class="data-item"><div class="data-label">Patient Name</div><div class="data-value">{{ name }}</div></div>
+          <div class="data-item"><div class="data-label">Disease</div><div class="data-value">{{ prediction.disease }}</div></div>
+          <div class="data-item"><div class="data-label">Test Date</div><div class="data-value">{{ prediction.test_date|format_date if prediction.test_date else 'N/A' }}</div></div>
+          <div class="data-item"><div class="data-label">Report ID</div><div class="data-value">#DIAG-{{ prediction.created_at[:4] if prediction.created_at else '2024' }}-{{ prediction.id }}</div></div>
+        </div>
+      </div>
+
+      <!-- Test Parameters -->
+      {% if parameters %}
+      <div class="info-card">
+        <h3>📋 {{ t.test_parameters }}</h3>
+        <div class="params-grid">
+          {% for k,v in parameters.items() %}
+          <div class="param-item">
+            <div class="param-label">{{ k }}</div>
+            <div class="param-value">{{ v }}</div>
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- ML Insights -->
+      {% if prediction.ml_insights %}
+      <div class="info-card">
+        <h3>🤖 {{ t.ml_insights }}</h3>
+        <div class="insights-box">{{ prediction.ml_insights }}</div>
+      </div>
+      {% endif %}
+
+      <!-- Recommendations -->
+      {% if recommendations %}
+      <div class="rec-section">
+        <h3>💊 {{ t.recommendations }}</h3>
+        <div class="rec-grid">
+          {% if recommendations.diet %}
+          <div class="rec-card diet">
+            <div class="rec-card-title">🥗 {{ t.recommended_diet }}</div>
+            <ul class="rec-list">{% for item in recommendations.diet %}<li>{{ item }}</li>{% endfor %}</ul>
+          </div>
+          {% endif %}
+          {% if recommendations.avoid %}
+          <div class="rec-card avoid">
+            <div class="rec-card-title">🚫 {{ t.foods_to_avoid }}</div>
+            <ul class="rec-list">{% for item in recommendations.avoid %}<li>{{ item }}</li>{% endfor %}</ul>
+          </div>
+          {% endif %}
+          {% if recommendations.exercise %}
+          <div class="rec-card exercise">
+            <div class="rec-card-title">🏃 {{ t.exercise_plan }}</div>
+            <ul class="rec-list">{% for item in recommendations.exercise %}<li>{{ item }}</li>{% endfor %}</ul>
+          </div>
+          {% endif %}
+          {% if recommendations.lifestyle %}
+          <div class="rec-card lifestyle">
+            <div class="rec-card-title">🌿 {{ t.lifestyle_tips }}</div>
+            <ul class="rec-list">{% for item in recommendations.lifestyle %}<li>{{ item }}</li>{% endfor %}</ul>
+          </div>
+          {% endif %}
+          {% if recommendations.water %}
+          <div class="rec-card water">
+            <div class="rec-card-title">💧 {{ t.water_intake }}</div>
+            <div class="rec-single">{{ recommendations.water }}</div>
+          </div>
+          {% endif %}
+          {% if recommendations.sleep %}
+          <div class="rec-card sleep">
+            <div class="rec-card-title">😴 {{ t.sleep }}</div>
+            <div class="rec-single">{{ recommendations.sleep }}</div>
+          </div>
+          {% endif %}
+          {% if recommendations.doctor %}
+          <div class="rec-card doctor" style="grid-column:span 2;">
+            <div class="rec-card-title">🏥 {{ t.doctor_consultation }}</div>
+            <div class="rec-single">{{ recommendations.doctor }}</div>
+          </div>
+          {% endif %}
+        </div>
+      </div>
+      {% endif %}
+
+      <!-- Doctor Status -->
+      <div class="doc-status {{ 'reviewed' if prediction.status=='Reviewed' else ('sent' if prediction.status=='Sent to Doctor' else 'pending') }}" id="docStatus">
+        <div class="doc-status-icon">{{ '✅' if prediction.status=='Reviewed' else ('📤' if prediction.status=='Sent to Doctor' else '⏳') }}</div>
+        <div class="doc-status-text">
+          {% if prediction.status == 'Reviewed' %}
+          <strong>Doctor Review Completed</strong>
+          <p>Your report has been reviewed. Click "View Doctor Feedback" to see details.</p>
+          {% elif prediction.status == 'Sent to Doctor' %}
+          <strong>Sent to Doctor — Under Review</strong>
+          <p>Your report is being reviewed. You will be notified once complete.</p>
+          {% else %}
+          <strong>Awaiting Doctor Review</strong>
+          <p>Click "Send to Doctor" to request a professional medical review.</p>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+
+    <!-- RIGHT COLUMN — Action Panel -->
+    <div class="action-panel">
+      <div class="action-card">
+        <h3>📄 Report Actions</h3>
+        <button class="btn btn-primary" onclick="downloadPDF()">⬇️ {{ t.download_report }}</button>
+        {% if prediction.status == 'Reviewed' %}
+        <button class="btn btn-success" onclick="viewFeedback()">👨‍⚕️ {{ t.view_feedback }}</button>
+        {% elif prediction.status != 'Sent to Doctor' %}
+        <button class="btn btn-warning" onclick="openDoctorModal()">📤 {{ t.send_to_doctor }}</button>
+        {% endif %}
+        <button class="btn btn-outline" onclick="location.href='/patient_dashboard'">⬅️ Back to Dashboard</button>
+        <button class="btn btn-outline" onclick="location.href='/medical_history'">📁 Medical History</button>
+      </div>
+
+      <div class="action-card">
+        <h3>📊 Test Summary</h3>
+        <div style="font-size:.85rem;line-height:2;">
+          <div><strong>Disease:</strong> {{ prediction.disease }}</div>
+          <div><strong>Result:</strong> <span style="color:{{ '#dc2626' if prediction.prediction_result in ['Positive','Malignant'] else '#059669' }};font-weight:700;">{{ prediction.prediction_result }}</span></div>
+          <div><strong>Confidence:</strong> {{ '%.1f'|format(prediction.confidence_score or prediction.probability*100 if prediction.probability else 0) }}%</div>
+          <div><strong>Risk:</strong> {{ prediction.risk_level or 'N/A' }}</div>
+          <div><strong>Status:</strong> {{ prediction.status }}</div>
+          <div><strong>Date:</strong> {{ prediction.test_date|format_date if prediction.test_date else 'N/A' }}</div>
+        </div>
+      </div>
+
+      <div class="action-card" style="background:#fef3c7;border-color:#fcd34d;">
+        <h3 style="color:#92400e;">⚠️ Important Notice</h3>
+        <p style="font-size:.83rem;color:#78350f;line-height:1.5;">This AI screening is for informational purposes only. Always consult a qualified healthcare professional for diagnosis and treatment decisions.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Doctor Selection Modal -->
+<div class="modal-overlay" id="doctorModal" onclick="handleModalClick(event)">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>👨‍⚕️ {{ t.select_doctor }}</h2>
+      <button class="modal-close" onclick="closeDoctorModal()">✕</button>
+    </div>
+    <div class="modal-body" id="doctorList">
+      <div style="text-align:center;padding:2rem;"><div class="spinner" style="margin:0 auto;"></div><p style="margin-top:1rem;color:var(--text-muted);">Loading doctors...</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- Loading Overlay -->
+<div class="loading-overlay" id="loadingOverlay">
+  <div class="loading-box">
+    <div class="spinner" style="margin:0 auto;"></div>
+    <p>Processing your request...</p>
+  </div>
+</div>
+
+<script>
+const predictionId  = {{ prediction.id }};
+const confScore     = {{ (prediction.confidence_score or (prediction.probability*100 if prediction.probability else 0))|round(1) }};
+const posPct        = {{ pos_pct }};
+const negPct        = {{ neg_pct }};
+
+window.addEventListener('DOMContentLoaded', () => {
+  setTimeout(() => {
+    document.getElementById('posBar').style.width = posPct + '%';
+    document.getElementById('negBar').style.width = negPct + '%';
+    animateNumber('confPct', confScore, '%');
+  }, 400);
+});
+
+function animateNumber(id, target, suffix='') {
+  const el = document.getElementById(id);
+  if (!el) return;
+  let start = 0, duration = 1200, startTime = null;
+  const step = (ts) => {
+    if (!startTime) startTime = ts;
+    const progress = Math.min((ts - startTime) / duration, 1);
+    const val = progress * target;
+    el.textContent = val.toFixed(1) + suffix;
+    if (progress < 1) requestAnimationFrame(step);
+    else el.textContent = target.toFixed(1) + suffix;
+  };
+  requestAnimationFrame(step);
+}
+
+function downloadPDF() { window.location.href = `/download_report/${predictionId}`; }
+function viewFeedback() { window.location.href = `/doctor_feedback/${predictionId}`; }
+
+function openDoctorModal() {
+  document.getElementById('doctorModal').classList.add('active');
+  loadDoctors();
+}
+function closeDoctorModal() {
+  document.getElementById('doctorModal').classList.remove('active');
+}
+function handleModalClick(e) {
+  if (e.target === document.getElementById('doctorModal')) closeDoctorModal();
+}
+
+function loadDoctors() {
+  const list = document.getElementById('doctorList');
+  list.innerHTML = '<div style="text-align:center;padding:2rem;"><div class="spinner" style="margin:0 auto;"></div><p style="margin-top:1rem;color:var(--text-muted);">Loading doctors...</p></div>';
+  fetch('/get_doctors').then(r=>r.json()).then(data => {
+    if (!data.success) { list.innerHTML = `<p style="color:#dc2626;padding:1rem;">Error: ${data.error}</p>`; return; }
+    if (!data.doctors.length) { list.innerHTML = '<p style="padding:1rem;color:var(--text-muted);">No doctors registered yet.</p>'; return; }
+    list.innerHTML = data.doctors.map(d => `
+      <div class="doctor-card" onclick="sendToDoctor(${d.id},'${d.name}',this)">
+        <div class="doctor-avatar">${d.name.charAt(0).toUpperCase()}</div>
+        <div class="doctor-info"><strong>Dr. ${d.name}</strong><span>${d.specialization}</span><span style="font-size:.75rem;">${d.email}</span></div>
+        <span style="margin-left:auto;color:var(--primary);">→</span>
+      </div>`).join('');
+  }).catch(() => { list.innerHTML = '<p style="color:#dc2626;padding:1rem;">Failed to load doctors.</p>'; });
+}
+
+function sendToDoctor(doctorId, doctorName, card) {
+  document.querySelectorAll('.doctor-card').forEach(c=>c.classList.remove('selected'));
+  card.classList.add('selected');
+  setTimeout(() => {
+    closeDoctorModal();
+    document.getElementById('loadingOverlay').classList.add('active');
+    fetch(`/send_to_doctor/${predictionId}`, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({doctor_id: doctorId})
+    }).then(r=>r.json()).then(data => {
+      document.getElementById('loadingOverlay').classList.remove('active');
+      if (data.success) {
+        document.getElementById('docStatus').innerHTML = `
+          <div class="doc-status-icon">📤</div>
+          <div class="doc-status-text"><strong>✅ Sent!</strong><p>${data.message}</p></div>`;
+        document.getElementById('docStatus').className = 'doc-status sent';
+        setTimeout(() => location.reload(), 1500);
+      } else { alert('Error: ' + data.error); }
+    }).catch(() => {
+      document.getElementById('loadingOverlay').classList.remove('active');
+      alert('Network error. Please try again.');
+    });
+  }, 300);
+}
+</script>
+</body>
+</html>

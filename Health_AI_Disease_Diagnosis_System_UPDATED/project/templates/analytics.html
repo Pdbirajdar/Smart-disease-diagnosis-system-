@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en" class="{{ 'dark-mode' if dark_mode else '' }}">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Analytics Dashboard – Health AI</title>
+<link rel="stylesheet" href="/static/global.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--text);}
+.page-wrap{max-width:1200px;margin:2rem auto;padding:0 1.5rem 3rem;}
+.page-title{font-size:1.4rem;font-weight:800;margin-bottom:1.5rem;display:flex;align-items:center;gap:.5rem;}
+
+/* Stats */
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:1rem;margin-bottom:2rem;}
+.stat-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.3rem 1.1rem;border:1px solid var(--border);display:flex;align-items:center;gap:1rem;transition:transform .2s;}
+.stat-card:hover{transform:translateY(-3px);}
+.stat-icon{width:50px;height:50px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.5rem;flex-shrink:0;}
+.stat-icon.blue{background:#dbeafe;}
+.stat-icon.green{background:#dcfce7;}
+.stat-icon.red{background:#fee2e2;}
+.stat-icon.purple{background:#ede9fe;}
+.stat-icon.orange{background:#fef3c7;}
+.stat-icon.cyan{background:#cffafe;}
+.stat-num{font-size:1.8rem;font-weight:800;line-height:1;}
+.stat-lbl{font-size:.75rem;color:var(--text-muted);margin-top:4px;font-weight:500;}
+.stat-num.blue-t{color:#2563eb;}
+.stat-num.green-t{color:#059669;}
+.stat-num.red-t{color:#dc2626;}
+.stat-num.purple-t{color:#7c3aed;}
+.stat-num.orange-t{color:#d97706;}
+
+/* Charts grid */
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin-bottom:1.5rem;}
+.chart-full{grid-column:span 2;}
+@media(max-width:768px){.charts-grid{grid-template-columns:1fr;}.chart-full{grid-column:span 1;}}
+.chart-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.4rem;border:1px solid var(--border);}
+.chart-title{font-size:.95rem;font-weight:700;margin-bottom:1.2rem;display:flex;align-items:center;gap:.4rem;}
+.chart-wrap{position:relative;height:240px;}
+.chart-wrap.tall{height:300px;}
+
+/* Recent activity */
+.activity-list{display:flex;flex-direction:column;gap:.6rem;max-height:340px;overflow-y:auto;}
+.activity-item{display:flex;align-items:center;gap:.85rem;padding:.75rem;background:var(--bg);border-radius:10px;border:1px solid var(--border);}
+.activity-dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.activity-dot.pos{background:#dc2626;}
+.activity-dot.neg{background:#059669;}
+.activity-meta{flex:1;min-width:0;}
+.activity-meta strong{font-size:.85rem;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.activity-meta span{font-size:.75rem;color:var(--text-muted);}
+.activity-time{font-size:.75rem;color:var(--text-muted);white-space:nowrap;}
+
+/* Doctor stats table */
+.doc-table{width:100%;border-collapse:collapse;font-size:.85rem;}
+.doc-table th{text-align:left;padding:.6rem .8rem;background:var(--bg);color:var(--text-muted);font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.5px;}
+.doc-table td{padding:.65rem .8rem;border-bottom:1px solid var(--border);}
+.doc-table tr:last-child td{border-bottom:none;}
+</style>
+</head>
+<body class="{{ 'dark-mode' if dark_mode else '' }}">
+{% set nav_active = 'analytics' %}
+{% include 'base_nav.html' %}
+
+<div class="page-wrap fade-in-up">
+  {% with messages=get_flashed_messages(with_categories=true) %}
+  {% for cat,msg in messages %}<div class="alert alert-{{ cat }}" style="margin-bottom:.75rem;">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+
+  <div class="page-title">📊 {{ t.analytics }}</div>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-icon blue">👥</div><div><div class="stat-num blue-t">{{ stats.patients }}</div><div class="stat-lbl">{{ t.total_patients }}</div></div></div>
+    <div class="stat-card"><div class="stat-icon green">🧪</div><div><div class="stat-num green-t">{{ stats.total_predictions }}</div><div class="stat-lbl">{{ t.total_predictions }}</div></div></div>
+    <div class="stat-card"><div class="stat-icon red">👨‍⚕️</div><div><div class="stat-num red-t">{{ stats.doctors }}</div><div class="stat-lbl">Total Doctors</div></div></div>
+    <div class="stat-card"><div class="stat-icon purple">✅</div><div><div class="stat-num purple-t">{{ stats.reviewed_predictions }}</div><div class="stat-lbl">Reviews Done</div></div></div>
+    {% set pos_count = analytics.result_counts|selectattr('prediction_result','in',['Positive','Malignant'])|sum(attribute='count') if analytics.result_counts else 0 %}
+    <div class="stat-card"><div class="stat-icon orange">📈</div><div><div class="stat-num orange-t">{{ pos_count }}</div><div class="stat-lbl">Positive Cases</div></div></div>
+  </div>
+
+  <!-- Charts -->
+  <div class="charts-grid">
+    <!-- Disease Distribution -->
+    <div class="chart-card">
+      <div class="chart-title">🦠 {{ t.disease_distribution }}</div>
+      <div class="chart-wrap"><canvas id="diseaseChart"></canvas></div>
+    </div>
+
+    <!-- Positive vs Negative -->
+    <div class="chart-card">
+      <div class="chart-title">⚖️ {{ t.pos_neg_ratio }}</div>
+      <div class="chart-wrap"><canvas id="resultChart"></canvas></div>
+    </div>
+
+    <!-- Monthly Trends -->
+    <div class="chart-card chart-full">
+      <div class="chart-title">📅 {{ t.monthly_trends }}</div>
+      <div class="chart-wrap tall"><canvas id="monthlyChart"></canvas></div>
+    </div>
+
+    <!-- Risk Distribution -->
+    <div class="chart-card">
+      <div class="chart-title">🎯 {{ t.risk_distribution }}</div>
+      <div class="chart-wrap"><canvas id="riskChart"></canvas></div>
+    </div>
+
+    <!-- Doctor Stats -->
+    <div class="chart-card">
+      <div class="chart-title">👨‍⚕️ {{ t.doctor_stats }}</div>
+      <div style="overflow:auto;max-height:240px;">
+        <table class="doc-table">
+          <thead><tr><th>Doctor</th><th>Reviews Done</th></tr></thead>
+          <tbody>
+            {% if analytics.doctor_stats %}
+            {% for doc in analytics.doctor_stats %}
+            <tr><td>Dr. {{ doc.name }}</td><td><strong>{{ doc.reviews }}</strong></td></tr>
+            {% endfor %}
+            {% else %}
+            <tr><td colspan="2" style="text-align:center;color:var(--text-muted);padding:1.5rem;">No data yet</td></tr>
+            {% endif %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="chart-card chart-full">
+      <div class="chart-title">🕐 {{ t.recent_activity }}</div>
+      <div class="activity-list">
+        {% if analytics.recent %}
+        {% for item in analytics.recent %}
+        <div class="activity-item">
+          <div class="activity-dot {{ 'pos' if item.prediction_result in ['Positive','Malignant'] else 'neg' }}"></div>
+          <div class="activity-meta">
+            <strong>{{ item.disease }} — {{ item.prediction_result }}</strong>
+            <span>{{ item.patient_username }} • {{ item.risk_level or 'N/A' }} • Confidence: {{ '%.1f'|format(item.confidence_score or 0) }}%</span>
+          </div>
+          <div class="activity-time">{{ item.created_at|format_date if item.created_at else 'N/A' }}</div>
+        </div>
+        {% endfor %}
+        {% else %}
+        <div style="text-align:center;padding:2rem;color:var(--text-muted);">No recent activity</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const isDark = document.body.classList.contains('dark-mode');
+const gridColor   = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+const textColor   = isDark ? '#94a3b8' : '#64748b';
+Chart.defaults.color = textColor;
+
+const COLORS = ['#2563eb','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#ec4899'];
+
+function makeChart(id, type, labels, datasets, opts={}) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  return new Chart(el, {
+    type, data:{labels, datasets},
+    options:{responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{labels:{color:textColor}}, tooltip:{mode:'index'}},
+      scales: type !== 'pie' && type !== 'doughnut' ? {
+        x:{grid:{color:gridColor},ticks:{color:textColor}},
+        y:{grid:{color:gridColor},ticks:{color:textColor},beginAtZero:true}
+      } : undefined,
+      ...opts}
+  });
+}
+
+// Disease chart
+const diseaseData = {{ analytics.disease_counts|tojson }};
+makeChart('diseaseChart','doughnut',
+  diseaseData.map(d=>d.disease),
+  [{data:diseaseData.map(d=>d.count),backgroundColor:COLORS,borderWidth:2,borderColor:isDark?'#1e293b':'#fff'}]
+);
+
+// Result chart
+const resultData = {{ analytics.result_counts|tojson }};
+makeChart('resultChart','pie',
+  resultData.map(d=>d.prediction_result),
+  [{data:resultData.map(d=>d.count),backgroundColor:['#ef4444','#10b981','#8b5cf6','#2563eb'],borderWidth:2,borderColor:isDark?'#1e293b':'#fff'}]
+);
+
+// Monthly chart
+const monthlyData = {{ analytics.monthly|tojson }};
+const months = {'01':'Jan','02':'Feb','03':'Mar','04':'Apr','05':'May','06':'Jun','07':'Jul','08':'Aug','09':'Sep','10':'Oct','11':'Nov','12':'Dec'};
+makeChart('monthlyChart','bar',
+  monthlyData.map(d=>{const parts=d.month.split('-');return (months[parts[1]]||parts[1])+' '+parts[0];}),
+  [{label:'Predictions',data:monthlyData.map(d=>d.count),backgroundColor:'rgba(37,99,235,0.7)',borderColor:'#2563eb',borderWidth:1,borderRadius:6}]
+);
+
+// Risk chart
+const riskData = {{ analytics.risk_counts|tojson }};
+const riskColors = {'High Risk':'#ef4444','Moderate Risk':'#f59e0b','Low Risk':'#10b981'};
+makeChart('riskChart','doughnut',
+  riskData.map(d=>d.risk_level||'Unknown'),
+  [{data:riskData.map(d=>d.count),backgroundColor:riskData.map(d=>riskColors[d.risk_level]||'#94a3b8'),borderWidth:2,borderColor:isDark?'#1e293b':'#fff'}]
+);
+</script>
+</body>
+</html>

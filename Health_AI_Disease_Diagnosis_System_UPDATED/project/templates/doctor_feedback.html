@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en" class="{{ 'dark-mode' if dark_mode else '' }}">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Doctor Feedback – Health AI</title>
+<link rel="stylesheet" href="/static/global.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--text);}
+.page-wrap{max-width:860px;margin:2rem auto;padding:0 1.5rem 3rem;}
+.back-link{display:inline-flex;align-items:center;gap:.3rem;color:var(--primary);text-decoration:none;font-size:.85rem;font-weight:600;margin-bottom:1rem;}
+.page-title{font-size:1.3rem;font-weight:800;margin-bottom:1.5rem;}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.5rem;border:1px solid var(--border);margin-bottom:1.2rem;}
+.card h3{font-size:.95rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:.4rem;}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;}
+.info-item{background:var(--bg);border-radius:8px;padding:.7rem;}
+.info-label{font-size:.72rem;color:var(--text-muted);font-weight:600;margin-bottom:.2rem;}
+.info-val{font-size:.9rem;font-weight:700;}
+.badge{font-size:.75rem;font-weight:700;padding:.25rem .65rem;border-radius:999px;display:inline-block;}
+.badge-pos{background:#fee2e2;color:#991b1b;}.badge-neg{background:#dcfce7;color:#166534;}
+.badge-mal{background:#ede9fe;color:#5b21b6;}.badge-ben{background:#dbeafe;color:#1e40af;}
+.badge-risk-h{background:#fee2e2;color:#991b1b;}.badge-risk-m{background:#fef3c7;color:#92400e;}.badge-risk-l{background:#dcfce7;color:#166534;}
+.review-box{background:var(--bg);border-radius:10px;padding:1.1rem;line-height:1.7;font-size:.88rem;}
+.review-section{margin-bottom:.85rem;}
+.review-section strong{display:block;font-size:.78rem;color:var(--text-muted);font-weight:700;text-transform:uppercase;letter-spacing:.5px;margin-bottom:.3rem;}
+.review-section p{font-size:.9rem;line-height:1.6;}
+.doctor-header{display:flex;align-items:center;gap:1rem;background:linear-gradient(135deg,#f0fdf4,#dcfce7);border:1px solid #86efac;border-radius:12px;padding:1rem 1.2rem;margin-bottom:1rem;}
+.dark-mode .doctor-header{background:linear-gradient(135deg,#052e16,#14532d);border-color:#166534;}
+.doc-avatar{width:50px;height:50px;border-radius:50%;background:linear-gradient(135deg,#059669,#047857);color:#fff;display:flex;align-items:center;justify-content:center;font-size:1.4rem;font-weight:800;flex-shrink:0;}
+.doc-info strong{display:block;font-size:1rem;font-weight:800;}
+.doc-info span{font-size:.8rem;color:var(--text-muted);}
+.status-pill{display:inline-block;font-size:.82rem;font-weight:700;padding:.3rem .9rem;border-radius:999px;background:#dcfce7;color:#166534;}
+.params-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:.5rem;}
+.param-box{background:var(--bg);border-radius:8px;padding:.6rem;}
+.param-label{font-size:.7rem;color:var(--text-muted);font-weight:600;}
+.param-val{font-size:.85rem;font-weight:700;margin-top:.1rem;}
+.rec-section{margin-top:.75rem;}
+.rec-section h4{font-size:.83rem;font-weight:700;margin-bottom:.5rem;color:var(--text-muted);}
+.rec-list{list-style:none;font-size:.83rem;line-height:1.7;}
+.rec-list li::before{content:"✓ ";color:#059669;font-weight:700;}
+.actions{display:flex;gap:.75rem;flex-wrap:wrap;margin-top:1rem;}
+.btn-act{display:inline-flex;align-items:center;gap:.4rem;padding:.65rem 1.2rem;border-radius:10px;font-size:.88rem;font-weight:600;cursor:pointer;text-decoration:none;border:none;transition:all .2s;}
+.btn-primary{background:#2563eb;color:#fff;}.btn-primary:hover{opacity:.88;}
+.btn-outline{background:transparent;border:2px solid var(--primary);color:var(--primary);}.btn-outline:hover{background:var(--primary);color:#fff;}
+</style>
+</head>
+<body class="{{ 'dark-mode' if dark_mode else '' }}">
+{% set nav_active = 'history' %}
+{% include 'base_nav.html' %}
+
+<div class="page-wrap fade-in-up">
+  <a href="/medical_history" class="back-link">← Back to History</a>
+  <div class="page-title">👨‍⚕️ Doctor Feedback — {{ prediction.disease }}</div>
+
+  <!-- Doctor info -->
+  <div class="card">
+    <div class="doctor-header">
+      <div class="doc-avatar">{{ doctor_review.doctor_name[0]|upper if doctor_review.doctor_name else 'D' }}</div>
+      <div class="doc-info">
+        <strong>Dr. {{ doctor_review.doctor_name }}</strong>
+        <span>{{ doctor_review.reviewed_at|format_datetime if doctor_review.reviewed_at else 'N/A' }}</span>
+      </div>
+      <div style="margin-left:auto;">
+        <span class="status-pill">✅ {{ doctor_review.review_status }}</span>
+      </div>
+    </div>
+
+    <div class="review-box">
+      <div class="review-section">
+        <strong>Medical Assessment</strong>
+        <p>{{ doctor_review.medical_report }}</p>
+      </div>
+      {% if doctor_review.treatment_plan %}
+      <div class="review-section">
+        <strong>Treatment Plan</strong>
+        <p>{{ doctor_review.treatment_plan }}</p>
+      </div>
+      {% endif %}
+      {% if doctor_review.followup_date %}
+      <div class="review-section">
+        <strong>Follow-up Date</strong>
+        <p>{{ doctor_review.followup_date }}</p>
+      </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Diagnosis summary -->
+  <div class="card">
+    <h3>🧪 Diagnosis Summary</h3>
+    <div class="info-grid">
+      <div class="info-item"><div class="info-label">Disease</div><div class="info-val">{{ prediction.disease }}</div></div>
+      <div class="info-item"><div class="info-label">Result</div>
+        <div class="info-val"><span class="badge {{ 'badge-pos' if prediction.prediction_result=='Positive' else ('badge-neg' if prediction.prediction_result=='Negative' else ('badge-mal' if prediction.prediction_result=='Malignant' else 'badge-ben')) }}">{{ prediction.prediction_result }}</span></div>
+      </div>
+      <div class="info-item"><div class="info-label">Confidence</div><div class="info-val">{{ '%.1f'|format(prediction.confidence_score or (prediction.probability*100 if prediction.probability else 0)) }}%</div></div>
+      <div class="info-item"><div class="info-label">Risk Level</div>
+        <div class="info-val">{% if prediction.risk_level %}<span class="badge {{ 'badge-risk-h' if prediction.risk_level=='High Risk' else ('badge-risk-m' if prediction.risk_level=='Moderate Risk' else 'badge-risk-l') }}">{{ prediction.risk_level }}</span>{% else %}N/A{% endif %}</div>
+      </div>
+      <div class="info-item"><div class="info-label">Test Date</div><div class="info-val">{{ prediction.test_date|format_date if prediction.test_date else 'N/A' }}</div></div>
+      <div class="info-item"><div class="info-label">Model Accuracy</div><div class="info-val">{{ prediction.model_accuracy or 'N/A' }}%</div></div>
+    </div>
+  </div>
+
+  <!-- Parameters -->
+  {% if parameters %}
+  <div class="card">
+    <h3>📋 Test Parameters</h3>
+    <div class="params-grid">
+      {% for k,v in parameters.items() %}
+      <div class="param-box"><div class="param-label">{{ k }}</div><div class="param-val">{{ v }}</div></div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- Recommendations -->
+  {% if recommendations %}
+  <div class="card">
+    <h3>💊 Health Recommendations</h3>
+    <div class="rec-section">
+      {% if recommendations.diet %}
+      <h4>🥗 Recommended Diet</h4>
+      <ul class="rec-list">{% for i in recommendations.diet %}<li>{{ i }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if recommendations.exercise %}
+      <h4 style="margin-top:.75rem;">🏃 Exercise Plan</h4>
+      <ul class="rec-list">{% for i in recommendations.exercise %}<li>{{ i }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if recommendations.lifestyle %}
+      <h4 style="margin-top:.75rem;">🌿 Lifestyle Tips</h4>
+      <ul class="rec-list">{% for i in recommendations.lifestyle %}<li>{{ i }}</li>{% endfor %}</ul>
+      {% endif %}
+      {% if recommendations.doctor %}
+      <div style="background:#fef3c7;border-radius:8px;padding:.75rem;font-size:.85rem;color:#78350f;margin-top:.75rem;">
+        <strong>🏥 Doctor Advice:</strong> {{ recommendations.doctor }}
+      </div>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="actions">
+    <a href="/download_report/{{ prediction.id }}" class="btn-act btn-primary">⬇️ Download PDF Report</a>
+    <a href="/diagnosis/result/{{ prediction.id }}" class="btn-act btn-outline">👁 View Full Result</a>
+    <a href="/medical_history" class="btn-act btn-outline">📁 Medical History</a>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en" class="{{ 'dark-mode' if dark_mode else '' }}">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>BMI Calculator – Health AI</title>
+<link rel="stylesheet" href="/static/global.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--text);}
+.page-wrap{max-width:800px;margin:2rem auto;padding:0 1.5rem 3rem;}
+.page-title{font-size:1.4rem;font-weight:800;margin-bottom:1.5rem;display:flex;align-items:center;gap:.5rem;}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.8rem;border:1px solid var(--border);margin-bottom:1.2rem;}
+label{display:block;font-size:.85rem;font-weight:600;color:var(--text-muted);margin-bottom:.35rem;}
+input[type=number]{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:.65rem 1rem;font-size:1rem;outline:none;transition:border .2s;}
+input[type=number]:focus{border-color:var(--primary);}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;margin-bottom:1.5rem;}
+.btn-calc{width:100%;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;border:none;border-radius:12px;padding:.85rem;font-size:1rem;font-weight:700;cursor:pointer;transition:all .2s;}
+.btn-calc:hover{opacity:.88;transform:translateY(-1px);}
+
+/* BMI Meter */
+.bmi-result{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow-lg);padding:2rem;border:1px solid var(--border);margin-top:1rem;}
+.bmi-number{text-align:center;font-size:4rem;font-weight:900;line-height:1;margin-bottom:.3rem;}
+.bmi-cat{text-align:center;font-size:1.2rem;font-weight:700;margin-bottom:1.5rem;}
+.bmi-meter{position:relative;height:24px;border-radius:999px;overflow:hidden;background:linear-gradient(90deg,#3b82f6 0%,#10b981 25%,#f59e0b 50%,#ef4444 75%,#dc2626 100%);margin-bottom:.75rem;}
+.bmi-indicator{position:absolute;top:-4px;width:32px;height:32px;border-radius:50%;background:#fff;border:4px solid #1e293b;box-shadow:0 2px 8px rgba(0,0,0,.3);transform:translateX(-50%);transition:left 1s cubic-bezier(.4,0,.2,1);}
+.bmi-scale{display:flex;justify-content:space-between;font-size:.72rem;color:var(--text-muted);font-weight:600;}
+.bmi-cats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem;margin-top:1.2rem;}
+.bmi-cat-box{text-align:center;padding:.7rem .4rem;border-radius:10px;font-size:.75rem;font-weight:700;}
+.bmi-cat-box.under{background:#dbeafe;color:#1d4ed8;}
+.bmi-cat-box.normal{background:#dcfce7;color:#166534;}
+.bmi-cat-box.over{background:#fef3c7;color:#92400e;}
+.bmi-cat-box.obese{background:#fee2e2;color:#991b1b;}
+.bmi-cat-box.active{transform:scale(1.08);box-shadow:0 4px 16px rgba(0,0,0,.15);}
+.bmi-cat-range{font-size:.7rem;opacity:.75;margin-top:2px;}
+.dark-mode .bmi-cat-box.under{background:#172554;color:#93c5fd;}
+.dark-mode .bmi-cat-box.normal{background:#052e16;color:#86efac;}
+.dark-mode .bmi-cat-box.over{background:#3f2007;color:#fcd34d;}
+.dark-mode .bmi-cat-box.obese{background:#450a0a;color:#fca5a5;}
+
+/* History */
+.hist-table{width:100%;border-collapse:collapse;font-size:.85rem;}
+.hist-table th{text-align:left;padding:.6rem .8rem;background:var(--bg);color:var(--text-muted);font-size:.75rem;font-weight:700;text-transform:uppercase;}
+.hist-table td{padding:.65rem .8rem;border-bottom:1px solid var(--border);}
+.hist-table tr:last-child td{border-bottom:none;}
+.cat-badge{display:inline-block;font-size:.72rem;font-weight:700;padding:.2rem .6rem;border-radius:999px;}
+</style>
+</head>
+<body class="{{ 'dark-mode' if dark_mode else '' }}">
+{% set nav_active = 'bmi' %}
+{% include 'base_nav.html' %}
+
+<div class="page-wrap fade-in-up">
+  {% with messages=get_flashed_messages(with_categories=true) %}
+  {% for cat,msg in messages %}<div class="alert alert-{{ cat }}" style="margin-bottom:.75rem;">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+
+  <div class="page-title">⚖️ {{ t.bmi_calculator }}</div>
+
+  <!-- Form -->
+  <div class="card">
+    <form method="POST">
+      <div class="form-grid">
+        <div>
+          <label>{{ t.height }} *</label>
+          <input type="number" name="height" step="0.1" min="50" max="250" placeholder="e.g. 170" required value="{{ result.height if result else '' }}">
+        </div>
+        <div>
+          <label>{{ t.weight }} *</label>
+          <input type="number" name="weight" step="0.1" min="10" max="500" placeholder="e.g. 70" required value="{{ result.weight if result else '' }}">
+        </div>
+      </div>
+      <button type="submit" class="btn-calc">{{ t.calculate }}</button>
+    </form>
+  </div>
+
+  <!-- Result -->
+  {% if result %}
+  <div class="bmi-result" id="bmiResult">
+    <div class="bmi-number" id="bmiNum" style="color:{{ '#3b82f6' if result.category=='Underweight' else ('#10b981' if result.category=='Normal' else ('#f59e0b' if result.category=='Overweight' else '#ef4444')) }}">
+      {{ result.bmi }}
+    </div>
+    <div class="bmi-cat" style="color:var(--text-muted);">{{ result.category }}</div>
+
+    <div class="bmi-meter">
+      <div class="bmi-indicator" id="bmiIndicator" style="left:0%;"></div>
+    </div>
+    <div class="bmi-scale">
+      <span>15</span><span>18.5</span><span>25</span><span>30</span><span>40+</span>
+    </div>
+
+    <div class="bmi-cats-row" style="margin-top:1.5rem;">
+      <div class="bmi-cat-box under {{ 'active' if result.category=='Underweight' else '' }}">
+        <div>{{ t.underweight }}</div>
+        <div class="bmi-cat-range">&lt; 18.5</div>
+      </div>
+      <div class="bmi-cat-box normal {{ 'active' if result.category=='Normal' else '' }}">
+        <div>{{ t.normal }}</div>
+        <div class="bmi-cat-range">18.5 – 24.9</div>
+      </div>
+      <div class="bmi-cat-box over {{ 'active' if result.category=='Overweight' else '' }}">
+        <div>{{ t.overweight }}</div>
+        <div class="bmi-cat-range">25 – 29.9</div>
+      </div>
+      <div class="bmi-cat-box obese {{ 'active' if result.category=='Obese' else '' }}">
+        <div>{{ t.obese }}</div>
+        <div class="bmi-cat-range">≥ 30</div>
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- History -->
+  {% if history %}
+  <div class="card" style="margin-top:1.5rem;">
+    <h3 style="font-size:1rem;font-weight:700;margin-bottom:1rem;">📅 BMI History (Last 10)</h3>
+    <table class="hist-table">
+      <thead><tr><th>Date</th><th>Height (cm)</th><th>Weight (kg)</th><th>BMI</th><th>Category</th></tr></thead>
+      <tbody>
+        {% for rec in history %}
+        <tr>
+          <td>{{ rec.created_at|format_date }}</td>
+          <td>{{ rec.height_cm }}</td>
+          <td>{{ rec.weight_kg }}</td>
+          <td><strong>{{ rec.bmi_value }}</strong></td>
+          <td>
+            <span class="cat-badge {{ 'bmi-cat-box under' if rec.bmi_category=='Underweight' else ('bmi-cat-box normal' if rec.bmi_category=='Normal' else ('bmi-cat-box over' if rec.bmi_category=='Overweight' else 'bmi-cat-box obese')) }}" style="background:{{ '#dbeafe' if rec.bmi_category=='Underweight' else ('#dcfce7' if rec.bmi_category=='Normal' else ('#fef3c7' if rec.bmi_category=='Overweight' else '#fee2e2')) }};color:{{ '#1d4ed8' if rec.bmi_category=='Underweight' else ('#166534' if rec.bmi_category=='Normal' else ('#92400e' if rec.bmi_category=='Overweight' else '#991b1b')) }};">
+              {{ rec.bmi_category }}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% endif %}
+</div>
+
+{% if result %}
+<script>
+window.addEventListener('DOMContentLoaded', () => {
+  const bmi = {{ result.bmi }};
+  // Map BMI 15-40+ to 0-100% meter position
+  const minBMI = 15, maxBMI = 40;
+  const pct = Math.min(Math.max((bmi - minBMI) / (maxBMI - minBMI) * 100, 2), 98);
+  setTimeout(() => {
+    document.getElementById('bmiIndicator').style.left = pct + '%';
+  }, 400);
+});
+</script>
+{% endif %}
+</body>
+</html>

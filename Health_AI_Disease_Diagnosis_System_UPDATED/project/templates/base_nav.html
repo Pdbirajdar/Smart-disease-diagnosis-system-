@@ -1,0 +1,39 @@
+<nav class="top-nav" id="topNav">
+  <div class="nav-brand">
+    <span class="nav-logo">🏥</span>
+    <span class="nav-title">Health AI</span>
+  </div>
+  <div class="nav-links">
+    {% if session.get('role') == 'patient' %}
+    <a href="/patient_dashboard" class="nav-link {% if nav_active=='dashboard' %}active{% endif %}">{{ t.nav_dashboard }}</a>
+    <a href="/medical_history"   class="nav-link {% if nav_active=='history' %}active{% endif %}">{{ t.nav_history }}</a>
+    <a href="/analytics"         class="nav-link {% if nav_active=='analytics' %}active{% endif %}">{{ t.nav_analytics }}</a>
+    <a href="/bmi_calculator"    class="nav-link {% if nav_active=='bmi' %}active{% endif %}">{{ t.nav_bmi }}</a>
+    <a href="/diabetes_risk_calculator" class="nav-link {% if nav_active=='drisk' %}active{% endif %}">{{ t.nav_diabetes_risk }}</a>
+    {% elif session.get('role') == 'doctor' %}
+    <a href="/dashboard/doctor" class="nav-link {% if nav_active=='dashboard' %}active{% endif %}">{{ t.nav_dashboard }}</a>
+    <a href="/analytics"        class="nav-link {% if nav_active=='analytics' %}active{% endif %}">{{ t.nav_analytics }}</a>
+    {% elif session.get('role') == 'admin' %}
+    <a href="/admin_dashboard" class="nav-link {% if nav_active=='dashboard' %}active{% endif %}">{{ t.nav_dashboard }}</a>
+    <a href="/analytics"       class="nav-link {% if nav_active=='analytics' %}active{% endif %}">{{ t.nav_analytics }}</a>
+    {% endif %}
+  </div>
+  <div class="nav-actions">
+    <div class="lang-switcher">
+      <button class="nav-btn lang-btn" onclick="toggleLangMenu()">🌐 {{ current_lang|upper }}</button>
+      <div class="lang-menu" id="langMenu">
+        <a href="/set_language/en" class="lang-opt {% if current_lang=='en' %}active{% endif %}">🇬🇧 English</a>
+        <a href="/set_language/hi" class="lang-opt {% if current_lang=='hi' %}active{% endif %}">🇮🇳 हिंदी</a>
+        <a href="/set_language/mr" class="lang-opt {% if current_lang=='mr' %}active{% endif %}">🇮🇳 मराठी</a>
+      </div>
+    </div>
+    <button class="nav-btn dark-toggle" onclick="window.location.href='/toggle_dark_mode'" title="{{ t.nav_dark_mode }}">
+      {% if dark_mode %}☀️{% else %}🌙{% endif %}
+    </button>
+    <a href="/logout" class="nav-btn logout-btn">{{ t.nav_logout }}</a>
+  </div>
+</nav>
+<script>
+function toggleLangMenu(){document.getElementById('langMenu').classList.toggle('open');}
+document.addEventListener('click',function(e){if(!e.target.closest('.lang-switcher'))document.getElementById('langMenu')?.classList.remove('open');});
+</script>

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en" class="{{ 'dark-mode' if dark_mode else '' }}">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Doctor Review – Health AI</title>
+<link rel="stylesheet" href="/static/global.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--text);}
+.page-wrap{max-width:900px;margin:2rem auto;padding:0 1.5rem 3rem;}
+.page-title{font-size:1.3rem;font-weight:800;margin-bottom:1.5rem;}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.5rem;border:1px solid var(--border);margin-bottom:1.2rem;}
+.card h3{font-size:.95rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:.4rem;}
+.info-grid{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;}
+.info-item{background:var(--bg);border-radius:8px;padding:.7rem;}
+.info-label{font-size:.72rem;color:var(--text-muted);font-weight:600;margin-bottom:.2rem;}
+.info-val{font-size:.9rem;font-weight:700;}
+.badge{font-size:.75rem;font-weight:700;padding:.25rem .65rem;border-radius:999px;display:inline-block;}
+.badge-pos{background:#fee2e2;color:#991b1b;}.badge-neg{background:#dcfce7;color:#166534;}
+.badge-mal{background:#ede9fe;color:#5b21b6;}.badge-ben{background:#dbeafe;color:#1e40af;}
+.badge-risk-h{background:#fee2e2;color:#991b1b;}.badge-risk-m{background:#fef3c7;color:#92400e;}.badge-risk-l{background:#dcfce7;color:#166534;}
+.params-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.5rem;}
+.param-box{background:var(--bg);border-radius:8px;padding:.6rem;}
+.param-label{font-size:.7rem;color:var(--text-muted);font-weight:600;}
+.param-val{font-size:.85rem;font-weight:700;margin-top:.1rem;}
+.rec-list{list-style:none;}
+.rec-list li::before{content:"✓ ";color:#059669;font-weight:700;}
+.rec-list li{font-size:.85rem;line-height:1.7;}
+label{display:block;font-size:.83rem;font-weight:600;color:var(--text-muted);margin-bottom:.35rem;margin-top:.85rem;}
+select,textarea,input[type=date]{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:.65rem 1rem;font-size:.9rem;outline:none;transition:border .2s;}
+select:focus,textarea:focus,input[type=date]:focus{border-color:var(--primary);}
+textarea{resize:vertical;min-height:90px;}
+.btn-submit{width:100%;background:linear-gradient(135deg,#059669,#047857);color:#fff;border:none;border-radius:12px;padding:.85rem;font-size:1rem;font-weight:700;cursor:pointer;margin-top:1.2rem;transition:all .2s;}
+.btn-submit:hover{opacity:.88;transform:translateY(-1px);}
+.btn-download{display:inline-flex;align-items:center;gap:.4rem;background:#2563eb;color:#fff;border:none;padding:.6rem 1.2rem;border-radius:8px;font-size:.85rem;font-weight:600;cursor:pointer;text-decoration:none;margin-top:.5rem;}
+.btn-download:hover{opacity:.88;}
+.back-link{display:inline-flex;align-items:center;gap:.3rem;color:var(--primary);text-decoration:none;font-size:.85rem;font-weight:600;margin-bottom:1rem;}
+.existing-review{background:#f0fdf4;border:1px solid #86efac;border-radius:10px;padding:1rem;margin-bottom:.5rem;}
+.dark-mode .existing-review{background:#052e16;border-color:#166534;}
+</style>
+</head>
+<body class="{{ 'dark-mode' if dark_mode else '' }}">
+{% set nav_active = 'dashboard' %}
+{% include 'base_nav.html' %}
+
+<div class="page-wrap fade-in-up">
+  <a href="/dashboard/doctor" class="back-link">← Back to Dashboard</a>
+
+  <div class="page-title">📋 Review: {{ prediction.disease }} — {{ prediction.patient_username }}</div>
+
+  <!-- Prediction Summary -->
+  <div class="card">
+    <h3>🧪 Diagnosis Summary</h3>
+    <div class="info-grid">
+      <div class="info-item"><div class="info-label">Disease</div><div class="info-val">{{ prediction.disease }}</div></div>
+      <div class="info-item"><div class="info-label">Result</div>
+        <div class="info-val">
+          <span class="badge {{ 'badge-pos' if prediction.prediction_result=='Positive' else ('badge-neg' if prediction.prediction_result=='Negative' else ('badge-mal' if prediction.prediction_result=='Malignant' else 'badge-ben')) }}">{{ prediction.prediction_result }}</span>
+        </div>
+      </div>
+      <div class="info-item"><div class="info-label">Confidence</div><div class="info-val">{{ '%.1f'|format(prediction.confidence_score or (prediction.probability*100 if prediction.probability else 0)) }}%</div></div>
+      <div class="info-item"><div class="info-label">Risk Level</div>
+        <div class="info-val">
+          {% if prediction.risk_level %}
+          <span class="badge {{ 'badge-risk-h' if prediction.risk_level=='High Risk' else ('badge-risk-m' if prediction.risk_level=='Moderate Risk' else 'badge-risk-l') }}">{{ prediction.risk_level }}</span>
+          {% else %}N/A{% endif %}
+        </div>
+      </div>
+      <div class="info-item"><div class="info-label">Patient</div><div class="info-val">{{ patient.name if patient else 'Unknown' }}</div></div>
+      <div class="info-item"><div class="info-label">Test Date</div><div class="info-val">{{ prediction.test_date|format_date if prediction.test_date else 'N/A' }}</div></div>
+    </div>
+  </div>
+
+  <!-- Parameters -->
+  {% if parameters %}
+  <div class="card">
+    <h3>📊 Test Parameters</h3>
+    <div class="params-grid">
+      {% for k,v in parameters.items() %}
+      <div class="param-box"><div class="param-label">{{ k }}</div><div class="param-val">{{ v }}</div></div>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
+  <!-- AI Insights -->
+  {% if prediction.ml_insights %}
+  <div class="card">
+    <h3>🤖 AI Analysis</h3>
+    <p style="font-size:.88rem;line-height:1.6;color:var(--text-muted);">{{ prediction.ml_insights }}</p>
+  </div>
+  {% endif %}
+
+  <!-- Health Recommendations (for doctor reference) -->
+  {% if recommendations %}
+  <div class="card">
+    <h3>💊 AI Health Recommendations (for reference)</h3>
+    {% if recommendations.diet %}
+    <div style="margin-bottom:.75rem;">
+      <strong style="font-size:.82rem;">🥗 Recommended Diet:</strong>
+      <ul class="rec-list">{% for item in recommendations.diet %}<li>{{ item }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% if recommendations.doctor %}
+    <div style="background:#fef3c7;border-radius:8px;padding:.75rem;font-size:.85rem;color:#78350f;">
+      <strong>AI Doctor Advice:</strong> {{ recommendations.doctor }}
+    </div>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <!-- Download PDF -->
+  <div class="card">
+    <h3>📄 Patient Report</h3>
+    <a href="{{ pdf_download_url }}" class="btn-download">⬇️ Download PDF Report</a>
+  </div>
+
+  <!-- Existing review -->
+  {% if existing_review %}
+  <div class="card">
+    <h3>✅ Previous Review</h3>
+    <div class="existing-review">
+      <strong>Status:</strong> {{ existing_review.review_status }}<br>
+      <strong>Date:</strong> {{ existing_review.reviewed_at|format_date }}<br>
+      <strong>Report:</strong> {{ existing_review.medical_report }}
+      {% if existing_review.treatment_plan %}<br><strong>Treatment:</strong> {{ existing_review.treatment_plan }}{% endif %}
+    </div>
+    <p style="font-size:.8rem;color:var(--text-muted);margin-top:.5rem;">You can update this review below.</p>
+  </div>
+  {% endif %}
+
+  <!-- Review Form -->
+  <div class="card">
+    <h3>✍️ Submit / Update Review</h3>
+    <form method="POST" action="/doctor/submit_review/{{ prediction.id }}">
+      <label>Review Status *</label>
+      <select name="status" required>
+        <option value="">-- Select Status --</option>
+        <option value="Confirmed" {{ 'selected' if existing_review and existing_review.review_status=='Confirmed' }}>Confirmed</option>
+        <option value="Requires Further Testing" {{ 'selected' if existing_review and existing_review.review_status=='Requires Further Testing' }}>Requires Further Testing</option>
+        <option value="Inconclusive" {{ 'selected' if existing_review and existing_review.review_status=='Inconclusive' }}>Inconclusive</option>
+        <option value="Normal - No Action" {{ 'selected' if existing_review and existing_review.review_status=='Normal - No Action' }}>Normal - No Action</option>
+        <option value="Follow Up Required" {{ 'selected' if existing_review and existing_review.review_status=='Follow Up Required' }}>Follow Up Required</option>
+      </select>
+
+      <label>Medical Assessment *</label>
+      <textarea name="report" placeholder="Detailed medical assessment..." required>{{ existing_review.medical_report if existing_review else '' }}</textarea>
+
+      <label>Treatment Plan</label>
+      <textarea name="treatment_plan" placeholder="Recommended treatment or next steps...">{{ existing_review.treatment_plan if existing_review else '' }}</textarea>
+
+      <label>Follow-up Date</label>
+      <input type="date" name="followup_date" value="{{ existing_review.followup_date if existing_review else '' }}">
+
+      <button type="submit" class="btn-submit">✅ Submit Review & Update PDF</button>
+    </form>
+  </div>
+</div>
+</body>
+</html>

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="en" class="{{ 'dark-mode' if dark_mode else '' }}">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Admin Dashboard – Health AI</title>
+<link rel="stylesheet" href="/static/global.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--text);}
+.page-wrap{max-width:1200px;margin:2rem auto;padding:0 1.5rem 3rem;}
+.page-title{font-size:1.3rem;font-weight:800;margin-bottom:1.5rem;}
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:1rem;margin-bottom:2rem;}
+.stat-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.3rem;border:1px solid var(--border);display:flex;align-items:center;gap:1rem;}
+.stat-icon{width:48px;height:48px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0;}
+.stat-num{font-size:1.8rem;font-weight:900;}
+.stat-lbl{font-size:.75rem;color:var(--text-muted);margin-top:2px;}
+
+.tabs{display:flex;gap:.5rem;margin-bottom:1.5rem;border-bottom:2px solid var(--border);padding-bottom:0;}
+.tab-btn{padding:.6rem 1.2rem;border:none;background:none;color:var(--text-muted);font-size:.88rem;font-weight:600;cursor:pointer;border-bottom:3px solid transparent;margin-bottom:-2px;transition:all .2s;}
+.tab-btn.active{color:var(--primary);border-bottom-color:var(--primary);}
+.tab-content{display:none;}.tab-content.active{display:block;}
+
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.5rem;border:1px solid var(--border);margin-bottom:1.2rem;}
+.card h3{font-size:1rem;font-weight:700;margin-bottom:1rem;}
+.data-table{width:100%;border-collapse:collapse;font-size:.84rem;}
+.data-table th{text-align:left;padding:.6rem .8rem;background:var(--bg);color:var(--text-muted);font-size:.73rem;font-weight:700;text-transform:uppercase;letter-spacing:.4px;white-space:nowrap;}
+.data-table td{padding:.65rem .8rem;border-bottom:1px solid var(--border);vertical-align:middle;}
+.data-table tr:last-child td{border-bottom:none;}
+.data-table tbody tr:hover{background:var(--bg);}
+.badge{font-size:.72rem;font-weight:700;padding:.22rem .6rem;border-radius:999px;display:inline-block;}
+.badge-patient{background:#dbeafe;color:#1d4ed8;}
+.badge-doctor{background:#dcfce7;color:#166534;}
+.badge-admin{background:#ede9fe;color:#5b21b6;}
+.badge-pos{background:#fee2e2;color:#991b1b;}.badge-neg{background:#dcfce7;color:#166534;}
+.badge-risk-h{background:#fee2e2;color:#991b1b;}.badge-risk-m{background:#fef3c7;color:#92400e;}.badge-risk-l{background:#dcfce7;color:#166534;}
+.btn-del{background:#fee2e2;color:#991b1b;border:none;padding:.35rem .75rem;border-radius:7px;font-size:.76rem;font-weight:600;cursor:pointer;transition:all .2s;}
+.btn-del:hover{background:#fecaca;}
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;}
+@media(max-width:768px){.charts-grid{grid-template-columns:1fr;}}
+.chart-card{background:var(--card);border-radius:var(--radius);padding:1.3rem;box-shadow:var(--shadow);border:1px solid var(--border);}
+.chart-title{font-size:.9rem;font-weight:700;margin-bottom:1rem;}
+.chart-wrap{position:relative;height:220px;}
+.log-list{max-height:300px;overflow-y:auto;}
+.log-item{padding:.5rem .75rem;border-radius:7px;font-size:.8rem;margin-bottom:.3rem;background:var(--bg);border:1px solid var(--border);display:flex;justify-content:space-between;gap:1rem;}
+.log-time{color:var(--text-muted);white-space:nowrap;font-size:.75rem;}
+</style>
+</head>
+<body class="{{ 'dark-mode' if dark_mode else '' }}">
+{% set nav_active = 'dashboard' %}
+{% include 'base_nav.html' %}
+
+<div class="page-wrap fade-in-up">
+  {% with messages=get_flashed_messages(with_categories=true) %}
+  {% for cat,msg in messages %}<div class="alert alert-{{ cat }}" style="margin-bottom:.75rem;">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+
+  <div class="page-title">🛡️ Admin Dashboard — {{ name }}</div>
+
+  <!-- Stats -->
+  <div class="stats-grid">
+    <div class="stat-card"><div class="stat-icon" style="background:#dbeafe;">👥</div><div><div class="stat-num" style="color:#2563eb;">{{ stats.total }}</div><div class="stat-lbl">Total Users</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:#dcfce7;">🏥</div><div><div class="stat-num" style="color:#059669;">{{ stats.patients }}</div><div class="stat-lbl">Patients</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:#ede9fe;">👨‍⚕️</div><div><div class="stat-num" style="color:#7c3aed;">{{ stats.doctors }}</div><div class="stat-lbl">Doctors</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:#fef3c7;">🧪</div><div><div class="stat-num" style="color:#d97706;">{{ stats.total_predictions }}</div><div class="stat-lbl">Predictions</div></div></div>
+    <div class="stat-card"><div class="stat-icon" style="background:#fee2e2;">✅</div><div><div class="stat-num" style="color:#dc2626;">{{ stats.reviewed_predictions }}</div><div class="stat-lbl">Reviewed</div></div></div>
+  </div>
+
+  <!-- Tabs -->
+  <div class="tabs">
+    <button class="tab-btn active" onclick="showTab('users',this)">👥 Users</button>
+    <button class="tab-btn" onclick="showTab('predictions',this)">🧪 Predictions</button>
+    <button class="tab-btn" onclick="showTab('charts',this)">📊 Analytics</button>
+    <button class="tab-btn" onclick="showTab('logs',this)">📋 Logs</button>
+  </div>
+
+  <!-- Users Tab -->
+  <div class="tab-content active" id="tab-users">
+    <div class="card">
+      <h3>All Users</h3>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>#</th><th>Name</th><th>Email</th><th>Role</th><th>Joined</th><th>Action</th></tr></thead>
+          <tbody>
+            {% for u in users %}
+            <tr>
+              <td>{{ u.id }}</td>
+              <td><strong>{{ u.name }}</strong></td>
+              <td>{{ u.email }}</td>
+              <td><span class="badge badge-{{ u.role }}">{{ u.role|capitalize }}</span></td>
+              <td>{{ u.created_at|format_date if u.created_at else 'N/A' }}</td>
+              <td>
+                {% if u.email != 'admin' %}
+                <button class="btn-del" onclick="confirmDelete({{ u.id }},'{{ u.name }}')">Delete</button>
+                {% else %}<span style="font-size:.75rem;color:var(--text-muted);">Protected</span>{% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Predictions Tab -->
+  <div class="tab-content" id="tab-predictions">
+    <div class="card">
+      <h3>All Predictions</h3>
+      <div style="overflow-x:auto;">
+        <table class="data-table">
+          <thead><tr><th>#</th><th>Patient</th><th>Disease</th><th>Result</th><th>Confidence</th><th>Risk</th><th>Status</th><th>Date</th></tr></thead>
+          <tbody>
+            {% for p in predictions %}
+            <tr>
+              <td>{{ p.id }}</td>
+              <td>{{ p.patient_username or 'N/A' }}</td>
+              <td>{{ p.disease }}</td>
+              <td><span class="badge {{ 'badge-pos' if p.prediction_result in ['Positive','Malignant'] else 'badge-neg' }}">{{ p.prediction_result }}</span></td>
+              <td>{{ '%.1f'|format(p.confidence_score or (p.probability*100 if p.probability else 0)) }}%</td>
+              <td>{% if p.risk_level %}<span class="badge {{ 'badge-risk-h' if p.risk_level=='High Risk' else ('badge-risk-m' if p.risk_level=='Moderate Risk' else 'badge-risk-l') }}">{{ p.risk_level }}</span>{% else %}—{% endif %}</td>
+              <td>{{ p.status }}</td>
+              <td>{{ p.test_date|format_date if p.test_date else 'N/A' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Charts Tab -->
+  <div class="tab-content" id="tab-charts">
+    <div class="charts-grid">
+      <div class="chart-card"><div class="chart-title">Disease Distribution</div><div class="chart-wrap"><canvas id="adminDiseaseChart"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">Result Distribution</div><div class="chart-wrap"><canvas id="adminResultChart"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">Risk Level Breakdown</div><div class="chart-wrap"><canvas id="adminRiskChart"></canvas></div></div>
+      <div class="chart-card"><div class="chart-title">Monthly Activity</div><div class="chart-wrap"><canvas id="adminMonthlyChart"></canvas></div></div>
+    </div>
+  </div>
+
+  <!-- Logs Tab -->
+  <div class="tab-content" id="tab-logs">
+    <div class="card">
+      <h3>System Logs (Last 200)</h3>
+      <div class="log-list">
+        {% for log in logs %}
+        <div class="log-item">
+          <span><strong>{{ log.user_email }}</strong> — {{ log.action }}</span>
+          <span class="log-time">{{ log.timestamp }}</span>
+        </div>
+        {% endfor %}
+        {% if not logs %}<p style="color:var(--text-muted);font-size:.85rem;">No logs yet.</p>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+function showTab(id, btn) {
+  document.querySelectorAll('.tab-content').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + id).classList.add('active');
+  btn.classList.add('active');
+  if (id === 'charts') initCharts();
+}
+
+function confirmDelete(id, name) {
+  if (confirm(`Delete user "${name}"? This cannot be undone.`)) {
+    window.location.href = '/delete_user/' + id;
+  }
+}
+
+let chartsInited = false;
+function initCharts() {
+  if (chartsInited) return;
+  chartsInited = true;
+  const isDark = document.body.classList.contains('dark-mode');
+  const gridColor = isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)';
+  const textColor = isDark ? '#94a3b8' : '#64748b';
+  Chart.defaults.color = textColor;
+  const COLORS = ['#2563eb','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4'];
+  const analyticsData = {{ analytics|tojson }};
+
+  function mkChart(id, type, labels, data, colors) {
+    const el = document.getElementById(id); if (!el) return;
+    return new Chart(el, {
+      type, data:{labels, datasets:[{data, backgroundColor:colors, borderWidth:1, borderRadius:4}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{labels:{color:textColor}}},
+        scales:type==='bar'?{x:{grid:{color:gridColor},ticks:{color:textColor}},y:{grid:{color:gridColor},ticks:{color:textColor},beginAtZero:true}}:undefined}
+    });
+  }
+
+  mkChart('adminDiseaseChart','doughnut',
+    analyticsData.disease_counts.map(d=>d.disease),
+    analyticsData.disease_counts.map(d=>d.count), COLORS);
+
+  mkChart('adminResultChart','pie',
+    analyticsData.result_counts.map(d=>d.prediction_result),
+    analyticsData.result_counts.map(d=>d.count), ['#ef4444','#10b981','#8b5cf6','#2563eb']);
+
+  mkChart('adminRiskChart','doughnut',
+    analyticsData.risk_counts.map(d=>d.risk_level||'Unknown'),
+    analyticsData.risk_counts.map(d=>d.count),
+    analyticsData.risk_counts.map(d=>d.risk_level==='High Risk'?'#ef4444':d.risk_level==='Moderate Risk'?'#f59e0b':'#10b981'));
+
+  const months = {'01':'Jan','02':'Feb','03':'Mar','04':'Apr','05':'May','06':'Jun','07':'Jul','08':'Aug','09':'Sep','10':'Oct','11':'Nov','12':'Dec'};
+  const el = document.getElementById('adminMonthlyChart'); if (!el) return;
+  new Chart(el, {
+    type:'bar',
+    data:{labels:analyticsData.monthly.map(d=>{const p=d.month.split('-');return(months[p[1]]||p[1])+' '+p[0];}),
+      datasets:[{label:'Predictions',data:analyticsData.monthly.map(d=>d.count),backgroundColor:'rgba(37,99,235,0.7)',borderColor:'#2563eb',borderWidth:1,borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{grid:{color:gridColor},ticks:{color:textColor}},y:{grid:{color:gridColor},ticks:{color:textColor},beginAtZero:true}}}
+  });
+}
+</script>
+</body>
+</html>

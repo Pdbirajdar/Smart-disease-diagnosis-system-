@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en" class="{{ 'dark-mode' if dark_mode else '' }}">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Patient Dashboard – Health AI</title>
+<link rel="stylesheet" href="/static/global.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--text);}
+.page-wrap{max-width:1100px;margin:2rem auto;padding:0 1.5rem 3rem;}
+
+/* Stats bar */
+.stats-bar{display:grid;grid-template-columns:repeat(4,1fr);gap:1rem;margin-bottom:2rem;}
+.stat-box{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.3rem;text-align:center;border:1px solid var(--border);border-top:4px solid var(--border);transition:transform .2s;}
+.stat-box:hover{transform:translateY(-3px);}
+.stat-box.s1{border-top-color:#2563eb;}.stat-box.s2{border-top-color:#dc2626;}.stat-box.s3{border-top-color:#059669;}.stat-box.s4{border-top-color:#d97706;}
+.stat-num{font-size:2rem;font-weight:900;}
+.s1 .stat-num{color:#2563eb;}.s2 .stat-num{color:#dc2626;}.s3 .stat-num{color:#059669;}.s4 .stat-num{color:#d97706;}
+.stat-lbl{font-size:.77rem;color:var(--text-muted);margin-top:4px;font-weight:500;}
+
+/* Quick tools */
+.tools-strip{display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-bottom:2rem;}
+.tool-btn{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.1rem;display:flex;align-items:center;gap:.85rem;text-decoration:none;color:var(--text);border:1px solid var(--border);transition:all .2s;cursor:pointer;}
+.tool-btn:hover{transform:translateY(-3px);box-shadow:var(--shadow-lg);}
+.tool-icon{width:44px;height:44px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0;}
+.tool-info strong{display:block;font-size:.88rem;font-weight:700;}
+.tool-info span{font-size:.76rem;color:var(--text-muted);}
+
+/* Disease cards */
+.sec-title{font-size:1.1rem;font-weight:800;margin-bottom:1.2rem;display:flex;align-items:center;gap:.5rem;}
+.disease-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:1.2rem;margin-bottom:2rem;}
+.dis-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.6rem 1.4rem;cursor:pointer;transition:all .2s;border:2px solid transparent;text-align:center;border-top:4px solid var(--border);}
+.dis-card:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg);}
+.dis-card.dm{border-top-color:#2563eb;}.dis-card.bc{border-top-color:#db2777;}.dis-card.lv{border-top-color:#d97706;}
+.dis-icon{font-size:2.8rem;margin-bottom:.7rem;}
+.dis-name{font-size:1.05rem;font-weight:700;margin-bottom:.4rem;}
+.dis-desc{font-size:.8rem;color:var(--text-muted);margin-bottom:.9rem;line-height:1.5;}
+.dis-params{list-style:none;text-align:left;font-size:.78rem;color:var(--text-muted);margin-bottom:1rem;}
+.dis-params li::before{content:"✓ ";color:#059669;font-weight:700;}
+.dis-params li{margin:2px 0;}
+.btn-start{border:none;padding:.65rem 1.4rem;border-radius:8px;font-weight:700;font-size:.88rem;cursor:pointer;transition:all .2s;width:100%;color:#fff;}
+.dis-card.dm .btn-start{background:linear-gradient(135deg,#2563eb,#1d4ed8);}
+.dis-card.bc .btn-start{background:linear-gradient(135deg,#db2777,#9d174d);}
+.dis-card.lv .btn-start{background:linear-gradient(135deg,#d97706,#92400e);}
+.btn-start:hover{opacity:.88;transform:translateY(-1px);}
+
+/* Recent results */
+.results-list{display:flex;flex-direction:column;gap:.9rem;}
+.res-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.1rem 1.3rem;display:grid;grid-template-columns:auto 1fr auto;gap:1rem;align-items:center;border-left:5px solid var(--border);transition:all .2s;border:1px solid var(--border);}
+.res-card:hover{box-shadow:var(--shadow-lg);}
+.res-card.positive,.res-card.malignant{border-left:5px solid #dc2626;}
+.res-card.negative,.res-card.benign{border-left:5px solid #059669;}
+.res-icon{width:48px;height:48px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.4rem;flex-shrink:0;}
+.icon-dm{background:#dbeafe;}.icon-bc{background:#fce7f3;}.icon-lv{background:#fef3c7;}
+.res-meta h4{font-size:.95rem;font-weight:700;margin-bottom:2px;}
+.res-meta .dt{font-size:.76rem;color:var(--text-muted);}
+.badge-row{display:flex;flex-wrap:wrap;gap:.35rem;margin-top:.4rem;}
+.badge{font-size:.72rem;font-weight:700;padding:.22rem .6rem;border-radius:999px;display:inline-flex;align-items:center;gap:3px;}
+.badge-pos{background:#fee2e2;color:#991b1b;}.badge-neg{background:#dcfce7;color:#166534;}
+.badge-mal{background:#ede9fe;color:#5b21b6;}.badge-ben{background:#dbeafe;color:#1e40af;}
+.badge-conf{background:#f3e8ff;color:#6d28d9;}
+.badge-risk-h{background:#fee2e2;color:#991b1b;}.badge-risk-m{background:#fef3c7;color:#92400e;}.badge-risk-l{background:#dcfce7;color:#166534;}
+.badge-rev{background:#dcfce7;color:#166534;}.badge-sent{background:#dbeafe;color:#1e40af;}.badge-pend{background:#fef3c7;color:#92400e;}
+.res-actions{display:flex;flex-direction:column;gap:.4rem;align-items:flex-end;}
+.btn-sm{padding:.4rem .8rem;border-radius:7px;font-size:.77rem;font-weight:600;cursor:pointer;text-decoration:none;border:none;white-space:nowrap;transition:all .2s;}
+.btn-view{background:#2563eb;color:#fff;}.btn-view:hover{opacity:.85;}
+.btn-doc{background:#059669;color:#fff;}.btn-doc:hover{opacity:.85;}
+.no-data{text-align:center;padding:3rem;color:var(--text-muted);}
+.no-data .emoji{font-size:3rem;margin-bottom:1rem;}
+
+/* BMI widget */
+.bmi-widget{background:var(--card);border-radius:var(--radius);padding:1.1rem 1.3rem;box-shadow:var(--shadow);border:1px solid var(--border);display:flex;align-items:center;gap:1rem;margin-bottom:2rem;}
+.bmi-widget-val{font-size:2rem;font-weight:900;color:var(--primary);}
+.bmi-widget-info{font-size:.8rem;color:var(--text-muted);}
+.bmi-widget-cat{font-size:.85rem;font-weight:700;}
+
+@media(max-width:768px){
+  .stats-bar,.disease-grid,.tools-strip{grid-template-columns:1fr 1fr;}
+  .res-card{grid-template-columns:auto 1fr;}
+  .res-actions{display:none;}
+}
+@media(max-width:480px){
+  .stats-bar{grid-template-columns:1fr 1fr;}
+  .disease-grid,.tools-strip{grid-template-columns:1fr;}
+}
+</style>
+</head>
+<body class="{{ 'dark-mode' if dark_mode else '' }}">
+{% set nav_active = 'dashboard' %}
+{% include 'base_nav.html' %}
+
+<div class="page-wrap fade-in-up">
+  <!-- Flash -->
+  {% with messages=get_flashed_messages(with_categories=true) %}
+  {% for cat,msg in messages %}<div class="alert alert-{{ cat }}" style="margin-bottom:.75rem;">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+
+  <!-- Stats -->
+  {% set total = recent_tests|length %}
+  {% set pos   = recent_tests|selectattr('prediction_result','in',['Positive','Malignant'])|list|length %}
+  {% set neg   = total - pos %}
+  {% set pend  = recent_tests|selectattr('status','equalto','Pending')|list|length %}
+  <div class="stats-bar">
+    <div class="stat-box s1"><div class="stat-num">{{ total }}</div><div class="stat-lbl">{{ t.total_tests }}</div></div>
+    <div class="stat-box s2"><div class="stat-num">{{ pos }}</div><div class="stat-lbl">{{ t.positive_results }}</div></div>
+    <div class="stat-box s3"><div class="stat-num">{{ neg }}</div><div class="stat-lbl">{{ t.negative_results }}</div></div>
+    <div class="stat-box s4"><div class="stat-num">{{ pend }}</div><div class="stat-lbl">{{ t.pending_review }}</div></div>
+  </div>
+
+  <!-- Latest BMI -->
+  {% if latest_bmi %}
+  <div class="bmi-widget">
+    <div style="font-size:2rem;">⚖️</div>
+    <div>
+      <div class="bmi-widget-info">Latest BMI</div>
+      <div class="bmi-widget-val">{{ latest_bmi.bmi_value }}</div>
+    </div>
+    <div>
+      <div class="bmi-widget-cat" style="color:{{ '#3b82f6' if latest_bmi.bmi_category=='Underweight' else ('#10b981' if latest_bmi.bmi_category=='Normal' else ('#f59e0b' if latest_bmi.bmi_category=='Overweight' else '#ef4444')) }};">{{ latest_bmi.bmi_category }}</div>
+      <div class="bmi-widget-info">{{ latest_bmi.created_at|format_date }}</div>
+    </div>
+    <a href="/bmi_calculator" style="margin-left:auto;font-size:.82rem;color:var(--primary);text-decoration:none;font-weight:600;">Update →</a>
+  </div>
+  {% endif %}
+
+  <!-- Quick Tools -->
+  <div class="sec-title"><span>🔧</span> Quick Tools</div>
+  <div class="tools-strip">
+    <a href="/medical_history" class="tool-btn">
+      <div class="tool-icon" style="background:#dbeafe;">📁</div>
+      <div class="tool-info"><strong>{{ t.medical_history }}</strong><span>View all past tests</span></div>
+    </a>
+    <a href="/bmi_calculator" class="tool-btn">
+      <div class="tool-icon" style="background:#dcfce7;">⚖️</div>
+      <div class="tool-info"><strong>{{ t.bmi_calculator }}</strong><span>Calculate your BMI</span></div>
+    </a>
+    <a href="/diabetes_risk_calculator" class="tool-btn">
+      <div class="tool-icon" style="background:#fef3c7;">🩺</div>
+      <div class="tool-info"><strong>{{ t.nav_diabetes_risk }}</strong><span>Non-ML risk assessment</span></div>
+    </a>
+    <a href="/analytics" class="tool-btn">
+      <div class="tool-icon" style="background:#ede9fe;">📊</div>
+      <div class="tool-info"><strong>{{ t.analytics }}</strong><span>View your stats</span></div>
+    </a>
+  </div>
+
+  <!-- Disease Selection -->
+  <div class="sec-title"><span>🧬</span> {{ t.start_diagnosis }}</div>
+  <div class="disease-grid">
+    <!-- Diabetes -->
+    <div class="dis-card dm">
+      <div class="dis-icon">🩸</div>
+      <div class="dis-name">{{ t.diabetes }}</div>
+      <div class="dis-desc">AI-powered diabetes screening using blood glucose, BMI, insulin levels and more.</div>
+      <ul class="dis-params">
+        <li>Glucose Level</li><li>BMI & Insulin</li><li>Blood Pressure</li><li>Age & Pregnancies</li>
+      </ul>
+      <button class="btn-start" onclick="location.href='/diagnosis/diabetes'">{{ t.run_test }}</button>
+    </div>
+    <!-- Breast Cancer -->
+    <div class="dis-card bc">
+      <div class="dis-icon">🎗️</div>
+      <div class="dis-name">{{ t.breast_cancer }}</div>
+      <div class="dis-desc">Cell nucleus analysis to detect malignant or benign breast tumors.</div>
+      <ul class="dis-params">
+        <li>Radius & Texture</li><li>Perimeter & Area</li><li>Smoothness</li><li>Concavity</li>
+      </ul>
+      <button class="btn-start" onclick="location.href='/diagnosis/breast_cancer'">{{ t.run_test }}</button>
+    </div>
+    <!-- Liver -->
+    <div class="dis-card lv">
+      <div class="dis-icon">🫀</div>
+      <div class="dis-name">{{ t.liver_disease }}</div>
+      <div class="dis-desc">Liver function analysis using bilirubin, enzyme levels, and protein markers.</div>
+      <ul class="dis-params">
+        <li>Bilirubin Levels</li><li>ALT & AST</li><li>Albumin</li><li>A/G Ratio</li>
+      </ul>
+      <button class="btn-start" onclick="location.href='/diagnosis/liver_disease'">{{ t.run_test }}</button>
+    </div>
+  </div>
+
+  <!-- Recent Results -->
+  <div class="sec-title"><span>📋</span> {{ t.recent_tests }}</div>
+  {% if recent_tests %}
+  <div class="results-list">
+    {% for test in recent_tests[:8] %}
+    {% set res_lower = test.prediction_result|lower %}
+    <div class="res-card {{ res_lower }}">
+      <div class="res-icon {{ 'icon-dm' if test.disease=='Diabetes' else ('icon-bc' if test.disease=='Breast Cancer' else 'icon-lv') }}">
+        {{ '🩸' if test.disease=='Diabetes' else ('🎗️' if test.disease=='Breast Cancer' else '🫀') }}
+      </div>
+      <div class="res-meta">
+        <h4>{{ test.disease }}</h4>
+        <div class="dt">{{ test.test_date|format_date if test.test_date else 'N/A' }}</div>
+        <div class="badge-row">
+          <span class="badge {{ 'badge-pos' if test.prediction_result=='Positive' else ('badge-neg' if test.prediction_result=='Negative' else ('badge-mal' if test.prediction_result=='Malignant' else 'badge-ben')) }}">
+            {{ test.prediction_result }}
+          </span>
+          {% if test.confidence_score %}
+          <span class="badge badge-conf">📊 {{ '%.1f'|format(test.confidence_score) }}%</span>
+          {% elif test.probability %}
+          <span class="badge badge-conf">📊 {{ '%.1f'|format(test.probability * 100) }}%</span>
+          {% endif %}
+          {% if test.risk_level %}
+          <span class="badge {{ 'badge-risk-h' if test.risk_level=='High Risk' else ('badge-risk-m' if test.risk_level=='Moderate Risk' else 'badge-risk-l') }}">{{ test.risk_level }}</span>
+          {% endif %}
+          <span class="badge {{ 'badge-rev' if test.status=='Reviewed' else ('badge-sent' if test.status=='Sent to Doctor' else 'badge-pend') }}">{{ test.status }}</span>
+        </div>
+      </div>
+      <div class="res-actions">
+        <a href="/diagnosis/result/{{ test.id }}" class="btn-sm btn-view">View</a>
+        <a href="/download_report/{{ test.id }}" class="btn-sm btn-doc">PDF</a>
+        {% if test.has_doctor_review %}
+        <a href="/doctor_feedback/{{ test.id }}" class="btn-sm" style="background:#dcfce7;color:#166534;">Feedback</a>
+        {% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% if recent_tests|length > 8 %}
+  <a href="/medical_history" style="display:block;text-align:center;margin-top:1rem;color:var(--primary);font-weight:600;text-decoration:none;">View all {{ recent_tests|length }} records →</a>
+  {% endif %}
+  {% else %}
+  <div class="no-data">
+    <div class="emoji">🧪</div>
+    <h3>No tests yet</h3>
+    <p>Run your first diagnosis using the options above.</p>
+  </div>
+  {% endif %}
+</div>
+</body>
+</html>

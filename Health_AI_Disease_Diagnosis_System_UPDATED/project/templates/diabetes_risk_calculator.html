@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en" class="{{ 'dark-mode' if dark_mode else '' }}">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0">
+<title>Diabetes Risk Calculator – Health AI</title>
+<link rel="stylesheet" href="/static/global.css">
+<style>
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter','Segoe UI',sans-serif;background:var(--bg);color:var(--text);}
+.page-wrap{max-width:820px;margin:2rem auto;padding:0 1.5rem 3rem;}
+.page-title{font-size:1.4rem;font-weight:800;margin-bottom:.4rem;display:flex;align-items:center;gap:.5rem;}
+.page-sub{font-size:.88rem;color:var(--text-muted);margin-bottom:1.5rem;}
+.card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:1.8rem;border:1px solid var(--border);margin-bottom:1.2rem;}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:1.2rem;}
+@media(max-width:600px){.form-grid{grid-template-columns:1fr;}}
+.field{margin-bottom:.2rem;}
+label{display:block;font-size:.83rem;font-weight:600;color:var(--text-muted);margin-bottom:.35rem;}
+input[type=number],select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--border);border-radius:10px;padding:.65rem 1rem;font-size:.92rem;outline:none;transition:border .2s;}
+input[type=number]:focus,select:focus{border-color:var(--primary);}
+.btn-calc{width:100%;background:linear-gradient(135deg,#2563eb,#1d4ed8);color:#fff;border:none;border-radius:12px;padding:.85rem;font-size:1rem;font-weight:700;cursor:pointer;transition:all .2s;margin-top:1.2rem;}
+.btn-calc:hover{opacity:.88;transform:translateY(-1px);}
+
+/* Result */
+.result-card{background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow-lg);padding:2rem;border:1px solid var(--border);}
+.risk-gauge{text-align:center;margin-bottom:1.5rem;}
+.risk-pct{font-size:4rem;font-weight:900;line-height:1;}
+.risk-label{font-size:1.3rem;font-weight:700;margin-top:.3rem;}
+.risk-pill-lg{display:inline-block;padding:.4rem 1.4rem;border-radius:999px;font-size:1rem;font-weight:800;margin-top:.5rem;}
+.risk-pill-lg.high{background:#fee2e2;color:#991b1b;}
+.risk-pill-lg.moderate{background:#fef3c7;color:#92400e;}
+.risk-pill-lg.low{background:#dcfce7;color:#166534;}
+
+.score-bar{margin:1.5rem 0;}
+.score-bar-track{background:linear-gradient(90deg,#10b981,#f59e0b,#ef4444);height:16px;border-radius:999px;position:relative;overflow:hidden;}
+.score-bar-indicator{position:absolute;top:-2px;width:20px;height:20px;background:#fff;border:3px solid #1e293b;border-radius:50%;transform:translateX(-50%);transition:left 1s cubic-bezier(.4,0,.2,1);}
+.score-bar-labels{display:flex;justify-content:space-between;font-size:.72rem;color:var(--text-muted);margin-top:.4rem;font-weight:600;}
+
+.suggestions{margin-top:1.2rem;}
+.suggestions h4{font-size:.9rem;font-weight:700;margin-bottom:.75rem;}
+.suggestion-item{display:flex;align-items:flex-start;gap:.6rem;padding:.65rem .8rem;background:var(--bg);border-radius:8px;margin-bottom:.4rem;font-size:.84rem;border:1px solid var(--border);}
+.suggestion-item::before{content:'💡';flex-shrink:0;}
+
+.bmi-info{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:1rem;}
+.bmi-box{background:var(--bg);border-radius:10px;padding:.85rem;text-align:center;border:1px solid var(--border);}
+.bmi-box-val{font-size:1.6rem;font-weight:800;}
+.bmi-box-lbl{font-size:.75rem;color:var(--text-muted);}
+
+.disclaimer{background:#fef3c7;border:1px solid #fcd34d;border-radius:10px;padding:.85rem 1rem;font-size:.8rem;color:#78350f;margin-top:1rem;line-height:1.5;}
+.dark-mode .disclaimer{background:#3f2007;border-color:#92400e;color:#fcd34d;}
+</style>
+</head>
+<body class="{{ 'dark-mode' if dark_mode else '' }}">
+{% set nav_active = 'drisk' %}
+{% include 'base_nav.html' %}
+
+<div class="page-wrap fade-in-up">
+  {% with messages=get_flashed_messages(with_categories=true) %}
+  {% for cat,msg in messages %}<div class="alert alert-{{ cat }}" style="margin-bottom:.75rem;">{{ msg }}</div>{% endfor %}
+  {% endwith %}
+
+  <div class="page-title">🩺 {{ t.diabetes_risk_calc }}</div>
+  <div class="page-sub">Rule-based risk assessment — does not use machine learning. Independent of the ML prediction module.</div>
+
+  <div class="card">
+    <form method="POST">
+      <div class="form-grid">
+        <div class="field">
+          <label>{{ t.age }} *</label>
+          <input type="number" name="age" min="10" max="120" placeholder="e.g. 45" required value="{{ request.form.get('age','') }}">
+        </div>
+        <div class="field">
+          <label>{{ t.weight }} (kg) *</label>
+          <input type="number" name="weight" step="0.1" min="20" max="300" placeholder="e.g. 75" required value="{{ request.form.get('weight','') }}">
+        </div>
+        <div class="field">
+          <label>{{ t.height }} (cm) *</label>
+          <input type="number" name="height" step="0.1" min="50" max="250" placeholder="e.g. 170" required value="{{ request.form.get('height','') }}">
+        </div>
+        <div class="field">
+          <label>{{ t.family_history }} *</label>
+          <select name="family_history">
+            <option value="no" {{ 'selected' if request.form.get('family_history')=='no' else '' }}>No</option>
+            <option value="yes" {{ 'selected' if request.form.get('family_history')=='yes' else '' }}>Yes</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>{{ t.smoking }} *</label>
+          <select name="smoking">
+            <option value="never" {{ 'selected' if request.form.get('smoking')=='never' else '' }}>Never</option>
+            <option value="former" {{ 'selected' if request.form.get('smoking')=='former' else '' }}>Former Smoker</option>
+            <option value="current" {{ 'selected' if request.form.get('smoking')=='current' else '' }}>Current Smoker</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>{{ t.alcohol }} *</label>
+          <select name="alcohol">
+            <option value="none" {{ 'selected' if request.form.get('alcohol')=='none' else '' }}>None</option>
+            <option value="light" {{ 'selected' if request.form.get('alcohol')=='light' else '' }}>Light</option>
+            <option value="moderate" {{ 'selected' if request.form.get('alcohol')=='moderate' else '' }}>Moderate</option>
+            <option value="heavy" {{ 'selected' if request.form.get('alcohol')=='heavy' else '' }}>Heavy</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>{{ t.exercise_freq }} *</label>
+          <select name="exercise">
+            <option value="regular" {{ 'selected' if request.form.get('exercise')=='regular' else '' }}>Regular (4–5x/week)</option>
+            <option value="moderate" {{ 'selected' if request.form.get('exercise')=='moderate' else '' }}>Moderate (2–3x/week)</option>
+            <option value="light" {{ 'selected' if request.form.get('exercise')=='light' else '' }}>Light (1x/week)</option>
+            <option value="none" {{ 'selected' if request.form.get('exercise')=='none' else '' }}>None</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>{{ t.blood_pressure }} *</label>
+          <select name="blood_pressure">
+            <option value="normal" {{ 'selected' if request.form.get('blood_pressure')=='normal' else '' }}>Normal (&lt;120/80)</option>
+            <option value="border" {{ 'selected' if request.form.get('blood_pressure')=='border' else '' }}>Borderline (120–139/80–89)</option>
+            <option value="high" {{ 'selected' if request.form.get('blood_pressure')=='high' else '' }}>High (≥140/90)</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="btn-calc">{{ t.calculate_risk }}</button>
+    </form>
+  </div>
+
+  {% if result %}
+  <div class="result-card" id="resultCard">
+    <div class="risk-gauge">
+      {% set rp = result.risk_percentage %}
+      <div class="risk-pct" style="color:{{ '#dc2626' if rp>=60 else ('#d97706' if rp>=35 else '#059669') }}" id="riskPct">0%</div>
+      <div class="risk-label">{{ t.risk_score }}: {{ result.score }}/{{ result.max_score }}</div>
+      <span class="risk-pill-lg {{ 'high' if result.risk_level=='High Risk' else ('moderate' if result.risk_level=='Moderate Risk' else 'low') }}">
+        {{ result.risk_level }}
+      </span>
+    </div>
+
+    <div class="score-bar">
+      <div class="score-bar-track">
+        <div class="score-bar-indicator" id="scoreIndicator" style="left:0%;"></div>
+      </div>
+      <div class="score-bar-labels"><span>Low</span><span>Moderate</span><span>High</span></div>
+    </div>
+
+    {% if result.bmi %}
+    <div class="bmi-info">
+      <div class="bmi-box">
+        <div class="bmi-box-val" style="color:var(--primary);">{{ result.bmi }}</div>
+        <div class="bmi-box-lbl">BMI Value</div>
+      </div>
+      <div class="bmi-box">
+        <div class="bmi-box-val" style="color:{{ '#3b82f6' if result.bmi_category=='Underweight' else ('#10b981' if result.bmi_category=='Normal' else ('#f59e0b' if result.bmi_category=='Overweight' else '#ef4444')) }};">{{ result.bmi_category }}</div>
+        <div class="bmi-box-lbl">BMI Category</div>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if result.suggestions %}
+    <div class="suggestions">
+      <h4>💊 Personalized Suggestions</h4>
+      {% for s in result.suggestions %}
+      <div class="suggestion-item">{{ s }}</div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="disclaimer">
+      <strong>⚠️ Disclaimer:</strong> This is a rule-based risk calculator for educational purposes only. It does NOT replace a clinical diagnosis. Please consult a healthcare professional for accurate diabetes assessment.
+    </div>
+  </div>
+
+  <script>
+  window.addEventListener('DOMContentLoaded', () => {
+    const pct = {{ result.risk_percentage }};
+    setTimeout(() => {
+      document.getElementById('scoreIndicator').style.left = Math.min(pct, 98) + '%';
+      animateNum('riskPct', pct, '%');
+    }, 400);
+  });
+  function animateNum(id, target, suffix='') {
+    const el = document.getElementById(id);
+    let start=0, dur=1200, startTime=null;
+    const step = (ts) => {
+      if (!startTime) startTime=ts;
+      const p = Math.min((ts-startTime)/dur,1);
+      el.textContent = (p*target).toFixed(1)+suffix;
+      if (p<1) requestAnimationFrame(step);
+      else el.textContent=target.toFixed(1)+suffix;
+    };
+    requestAnimationFrame(step);
+  }
+  </script>
+  {% endif %}
+</div>
+</body>
+</html>
